@@ -241,7 +241,7 @@
   <CQFSetStyleDesc>右键选择风格或清除风格，再应用到事物。</CQFSetStyleDesc>
   <CQF_ClearStyle>清除风格</CQF_ClearStyle>
   <CQF_Paint>粉饰</CQF_Paint>
-  <CQF_PaintDesc>右键切换建筑或地板、选择颜色或清除粉饰。点击或拖拽应用。</CQF_PaintDesc>
+  <CQF_PaintDesc>打开粉饰窗口，选择建筑或地板、选色或清除粉饰，然后在地图上点击或拖拽。</CQF_PaintDesc>
   <CQF_TemporaryTerrain>临时地形：{0}</CQF_TemporaryTerrain>
   <CQF_TemporaryTerrainDesc>右键选择临时地形或清除临时地形。点击或拖拽应用。</CQF_TemporaryTerrainDesc>
   <CQF_ClearTemporaryTerrain>清除临时地形</CQF_ClearTemporaryTerrain>

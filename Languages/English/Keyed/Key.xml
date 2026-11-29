@@ -289,7 +289,7 @@ SiteName: SiteName-></RuleTip>
   <CQFSetStyleDesc>Right-click to choose or clear a style, then apply it to things.</CQFSetStyleDesc>
   <CQF_ClearStyle>Clear style</CQF_ClearStyle>
   <CQF_Paint>Paint</CQF_Paint>
-  <CQF_PaintDesc>Right-click to switch between buildings and floors, choose a color, or remove paint. Click or drag to apply.</CQF_PaintDesc>
+  <CQF_PaintDesc>Open the paint window to choose a color or remove paint from buildings or floors. Then click or drag on the map.</CQF_PaintDesc>
   <CQF_TemporaryTerrain>Temporary terrain: {0}</CQF_TemporaryTerrain>
   <CQF_TemporaryTerrainDesc>Right-click to select temporary terrain or clear the temporary layer. Click or drag to apply.</CQF_TemporaryTerrainDesc>
   <CQF_ClearTemporaryTerrain>Clear temporary terrain</CQF_ClearTemporaryTerrain>

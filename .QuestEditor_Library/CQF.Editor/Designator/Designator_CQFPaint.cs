@@ -8,7 +8,11 @@ namespace QuestEditor_Library
     {
         public Designator_CQFPaint()
         {
-            this.icon = ContentFinder<Texture2D>.Get("UI/Designators/Paint_Bottom");
+            this.buildingIcon = ContentFinder<Texture2D>.Get("UI/Designators/Paint_Bottom");
+            this.buildingIconTop = ContentFinder<Texture2D>.Get("UI/Designators/Paint_Top");
+            this.floorIcon = ContentFinder<Texture2D>.Get("UI/Designators/PaintFloor_Bottom");
+            this.floorIconTop = ContentFinder<Texture2D>.Get("UI/Designators/PaintFloor_Top");
+            this.icon = this.buildingIcon;
             this.defaultDesc = "CQF_PaintDesc".Translate();
             this.useMouseIcon = true;
             this.color = DefDatabase<ColorDef>.AllDefsListForReading
@@ -17,42 +21,44 @@ namespace QuestEditor_Library
                 .FirstOrDefault();
         }
 
-        public override string Label => "CQF_Paint".Translate().ToString() + " · " +
-            (this.color == null ? this.RemovePaintLabel : this.PaintLabel.Translate() + " · " + this.color.LabelCap);
+        public override string Label => "CQF_Paint".Translate();
         public override Color IconDrawColor => this.color?.color ?? base.IconDrawColor;
         public override bool Visible => DebugSettings.godMode;
         public override bool DragDrawMeasurements => true;
         public override DrawStyleCategoryDef DrawStyleCategory => DrawStyleCategoryDefOf.Areas;
-        public override IEnumerable<FloatMenuOption> RightClickFloatMenuOptions
-        {
-            get
-            {
-                yield return new FloatMenuOption(
-                    (this.paintFloor ? "DesignatorPaintBuilding" : "DesignatorPaintFloor").Translate(), () =>
-                    {
-                        this.paintFloor = !this.paintFloor;
-                        Find.DesignatorManager.Select(this);
-                    });
-                yield return new FloatMenuOption(this.RemovePaintLabel, () =>
-                {
-                    this.color = null;
-                    Find.DesignatorManager.Select(this);
-                });
-                foreach (ColorDef def in DefDatabase<ColorDef>.AllDefsListForReading
-                    .Where(def => def.colorType == ColorType.Structure).OrderBy(def => def.displayOrder))
-                {
-                    yield return new FloatMenuOption(def.LabelCap, () =>
-                    {
-                        this.color = def;
-                        Find.DesignatorManager.Select(this);
-                    });
-                }
-            }
-        }
 
-        private string PaintLabel => this.paintFloor ? "DesignatorPaintFloor" : "DesignatorPaintBuilding";
         private string RemovePaintLabel =>
             (this.paintFloor ? "DesignatorRemoveFloorPaint" : "DesignatorRemovePaint").Translate();
+        private Texture2D IconTop => this.paintFloor ? this.floorIconTop : this.buildingIconTop;
+
+        public override void ProcessInput(Event ev)
+        {
+            if (this.CheckCanInteract() && Find.CurrentMap is Map map)
+                Find.WindowStack.Add(new Dialog_CQFPaint(this.paintFloor, this.color, (floor, selectedColor) =>
+                {
+                    if (!DebugSettings.godMode || Find.CurrentMap != map) return;
+                    this.paintFloor = floor;
+                    this.color = selectedColor;
+                    this.icon = floor ? this.floorIcon : this.buildingIcon;
+                    Find.DesignatorManager.Select(this);
+                }));
+        }
+
+        public override void DrawIcon(Rect rect, Material buttonMat, GizmoRenderParms parms)
+        {
+            base.DrawIcon(rect, buttonMat, parms);
+            Widgets.DrawTextureFitted(rect, this.IconTop, this.iconDrawScale * 0.85f,
+                this.iconProportions, this.iconTexCoords, this.iconAngle, buttonMat);
+        }
+
+        public override void DrawMouseAttachments()
+        {
+            if (this.useMouseIcon)
+                GenUI.DrawMouseAttachment(this.hideMouseIcon ? null : this.icon,
+                    this.color?.LabelCap.ToString() ?? this.RemovePaintLabel,
+                    this.iconAngle, this.iconOffset, iconColor: this.IconDrawColor,
+                    postDrawAction: rect => GUI.DrawTexture(rect, this.IconTop));
+        }
 
         public override AcceptanceReport CanDesignateCell(IntVec3 loc)
         {
@@ -106,6 +112,10 @@ namespace QuestEditor_Library
             thing is Building building && (this.color == null || building.def.building?.paintable == true) &&
             building.PaintColorDef != this.color;
 
+        private readonly Texture2D buildingIcon;
+        private readonly Texture2D buildingIconTop;
+        private readonly Texture2D floorIcon;
+        private readonly Texture2D floorIconTop;
         private bool paintFloor;
         private ColorDef? color;
     }
