@@ -90,6 +90,7 @@ namespace QuestEditor_Library
                 disgenerate.AddRange(disgenerate2);
                 result.AddRange(GenStep_CustomMap.SpawnThings(map, parms, def, center, load));
                 result.AddRange(GenStep_CustomMap.SpawnCustomThing(map, def, quest, parms, center, load));
+                SetSurfaceDepths(map, def, center);
                 if (!load)
                 {
                     def.generationActions.ForEach(a =>
@@ -508,6 +509,24 @@ namespace QuestEditor_Library
                     foreach (IntVec3 cell in rect.Cells)
                         SetTerrainSafely(map, cell + center, terrain);
             }
+            foreach (var content in def.temporaryTerrainRects)
+            {
+                TerrainDef terrain = TerrainDef.Named(content.Key);
+                if (terrain == null || !terrain.temporary)
+                {
+                    Log.Error($"[CQF] Invalid temporary terrain in {def.defName}: {content.Key}");
+                    continue;
+                }
+                foreach (CellRect rect in content.Value)
+                    foreach (IntVec3 position in rect.Cells)
+                    {
+                        IntVec3 cell = position + center;
+                        if (!cell.InBounds(map) || map.terrainGrid.TempTerrainAt(cell) == terrain) continue;
+                        if (map.terrainGrid.TempTerrainAt(cell) != null)
+                            map.terrainGrid.RemoveTempTerrain(cell, doLeavings: false, preventDestroyEffects: true);
+                        map.terrainGrid.SetTempTerrain(cell, terrain);
+                    }
+            }
             foreach (var content in def.terrainsColorRect)
                 foreach (CellRect rect in content.Value)
                     foreach (IntVec3 position in rect.Cells)
@@ -529,6 +548,30 @@ namespace QuestEditor_Library
                     {
                         IntVec3 cell = position + center;
                         if (cell.InBounds(map)) map.roofGrid.SetRoof(cell, content.Key);
+                    }
+        }
+
+        internal static void SetSurfaceDepths(Map map, CustomMapDataDef def, IntVec3 center)
+        {
+            foreach (var content in def.snowDepthRects)
+                foreach (CellRect rect in content.Value)
+                    foreach (IntVec3 position in rect.Cells)
+                    {
+                        IntVec3 cell = position + center;
+                        if (cell.InBounds(map)) map.snowGrid.SetDepth(cell, content.Key);
+                    }
+            if (def.sandDepthRects.Count == 0) return;
+            if (map.sandGrid == null)
+            {
+                Log.Warning($"[CQF] Sand depth in {def.defName} requires a map with a sand grid.");
+                return;
+            }
+            foreach (var content in def.sandDepthRects)
+                foreach (CellRect rect in content.Value)
+                    foreach (IntVec3 position in rect.Cells)
+                    {
+                        IntVec3 cell = position + center;
+                        if (cell.InBounds(map)) map.sandGrid.SetDepth(cell, content.Key);
                     }
         }
 

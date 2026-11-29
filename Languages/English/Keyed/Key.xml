@@ -288,6 +288,22 @@ SiteName: SiteName-></RuleTip>
   <CQFSetStyle>Set style:{0}</CQFSetStyle>
   <CQFSetStyleDesc>Right-click to choose or clear a style, then apply it to things.</CQFSetStyleDesc>
   <CQF_ClearStyle>Clear style</CQF_ClearStyle>
+  <CQF_Paint>Paint</CQF_Paint>
+  <CQF_PaintDesc>Right-click to switch between buildings and floors, choose a color, or remove paint. Click or drag to apply.</CQF_PaintDesc>
+  <CQF_TemporaryTerrain>Temporary terrain: {0}</CQF_TemporaryTerrain>
+  <CQF_TemporaryTerrainDesc>Right-click to select temporary terrain or clear the temporary layer. Click or drag to apply.</CQF_TemporaryTerrainDesc>
+  <CQF_ClearTemporaryTerrain>Clear temporary terrain</CQF_ClearTemporaryTerrain>
+  <CQF_NoTemporaryTerrain>No temporary terrain here.</CQF_NoTemporaryTerrain>
+  <CQF_TemporaryTerrainAlreadySet>This temporary terrain is already set.</CQF_TemporaryTerrainAlreadySet>
+  <CQF_SnowDepth>Snow depth: {0}%</CQF_SnowDepth>
+  <CQF_SandDepth>Sand depth: {0}%</CQF_SandDepth>
+  <CQF_SurfaceDepthDesc>Right-click to select snow or sand and set its depth. Click or drag to apply. A depth of 0% clears the selected cover.</CQF_SurfaceDepthDesc>
+  <CQF_SelectSnowDepth>Set snow depth</CQF_SelectSnowDepth>
+  <CQF_SelectSandDepth>Set sand depth</CQF_SelectSandDepth>
+  <CQF_ClearSurfaceDepth>Clear selected cover</CQF_ClearSurfaceDepth>
+  <CQF_SandGridUnavailable>Sand cover is unavailable on this map.</CQF_SandGridUnavailable>
+  <CQF_SurfaceDepthTerrainBlocked>This terrain cannot hold the selected cover.</CQF_SurfaceDepthTerrainBlocked>
+  <CQF_SurfaceDepthBuildingBlocked>The building blocks the selected cover.</CQF_SurfaceDepthBuildingBlocked>
   <CQF_SetStyleSelectFirst>Right-click to choose a style or select Clear style first.</CQF_SetStyleSelectFirst>
   <CQF_SetStyleNoTarget>No compatible thing here to change or clear its style.</CQF_SetStyleNoTarget>
 

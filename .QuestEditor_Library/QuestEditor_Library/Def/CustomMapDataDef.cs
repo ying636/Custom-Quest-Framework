@@ -306,6 +306,9 @@ namespace QuestEditor_Library
             this.terrainsRect.ToList().ForEach(t => result.terrainsRect.Add(t.Key, t.Value));
             result.terrainsColorRect = new Dictionary<ColorDef, List<CellRect>>();
             this.terrainsColorRect.ToList().ForEach(t => result.terrainsColorRect.Add(t.Key, t.Value));
+            result.temporaryTerrainRects = this.temporaryTerrainRects.ToDictionary(entry => entry.Key, entry => entry.Value.ToList());
+            result.snowDepthRects = this.snowDepthRects.ToDictionary(entry => entry.Key, entry => entry.Value.ToList());
+            result.sandDepthRects = this.sandDepthRects.ToDictionary(entry => entry.Key, entry => entry.Value.ToList());
             result.roofs = new Dictionary<RoofDef, List<IntVec3>>();
             this.roofs.ToList().ForEach(t => result.roofs.Add(t.Key, t.Value));
             result.roofRects = new Dictionary<RoofDef, List<CellRect>>();
@@ -579,6 +582,13 @@ namespace QuestEditor_Library
                 result.Add(CQFSerialization.SaveDictionary_List(this.terrainsColorRect, "terrainsColorRect"));
             }
 
+            if (this.temporaryTerrainRects.Count > 0)
+                result.Add(CQFSerialization.SaveDictionary_List(this.temporaryTerrainRects, nameof(this.temporaryTerrainRects)));
+            if (this.snowDepthRects.Count > 0)
+                result.Add(CQFSerialization.SaveDictionary_List(this.snowDepthRects.ToDictionary(entry => XmlConvert.ToString(entry.Key), entry => entry.Value), nameof(this.snowDepthRects)));
+            if (this.sandDepthRects.Count > 0)
+                result.Add(CQFSerialization.SaveDictionary_List(this.sandDepthRects.ToDictionary(entry => XmlConvert.ToString(entry.Key), entry => entry.Value), nameof(this.sandDepthRects)));
+
             if (this.thingDatas.Any())
             {
                 result.Add(CQFSerialization.SaveList_Saveable(this.thingDatas, "thingDatas"));
@@ -752,6 +762,10 @@ namespace QuestEditor_Library
                 this.terrainsColorRect[terrain.Key] = this.GetRect(poss);
             }
 
+            this.TransformLayer(this.temporaryTerrainRects, variable, ChangingAction);
+            this.TransformLayer(this.snowDepthRects, variable, ChangingAction);
+            this.TransformLayer(this.sandDepthRects, variable, ChangingAction);
+
             foreach (KeyValuePair<RoofDef, List<IntVec3>> roof in this.roofs.ToList().ListFullCopy())
             {
                 List<IntVec3> poss = new List<IntVec3>();
@@ -795,6 +809,9 @@ namespace QuestEditor_Library
         private void SavePoss(Map map, List<IntVec3> poss, IntVec3 centre)
         {
             var colors = new Dictionary<ColorDef, List<IntVec3>>();
+            var temporary = new Dictionary<string, List<IntVec3>>();
+            var snow = new Dictionary<float, List<IntVec3>>();
+            var sand = new Dictionary<float, List<IntVec3>>();
             foreach (IntVec3 pos in poss)
             {
                 IntVec3 savePos = pos - centre;
@@ -811,7 +828,9 @@ namespace QuestEditor_Library
                     }
                 }
 
-                if (pos.GetTerrain(map)is TerrainDef def && def.defName != "QE_Null")
+                TerrainDef temporaryTerrain = map.terrainGrid.TempTerrainAt(pos);
+                TerrainDef def = temporaryTerrain == null ? pos.GetTerrain(map) : map.terrainGrid.TopTerrainAt(pos);
+                if (def != null && def.defName != "QE_Null")
                 {
                     if (this.terrains.TryGetValue(def.defName, out List<IntVec3> list))
                     {
@@ -834,6 +853,12 @@ namespace QuestEditor_Library
                         colors.Add(color, new List<IntVec3>() { savePos });
                     }
                 }
+
+                if (temporaryTerrain != null) AddLayerCell(temporary, temporaryTerrain.defName, savePos);
+                float snowDepth = map.snowGrid.GetDepth(pos);
+                if (snowDepth > 0f) AddLayerCell(snow, snowDepth, savePos);
+                float sandDepth = map.sandGrid?.GetDepth(pos) ?? 0f;
+                if (sandDepth > 0f) AddLayerCell(sand, sandDepth, savePos);
             }
 
             this.terrains.ToList().ForEach(t =>
@@ -846,6 +871,9 @@ namespace QuestEditor_Library
                 List<CellRect> rect = this.GetRect(t.Value.ListFullCopy());
                 this.terrainsColorRect.SetOrAdd(t.Key, rect);
             });
+            foreach (var entry in temporary) this.temporaryTerrainRects[entry.Key] = this.GetRect(entry.Value);
+            foreach (var entry in snow) this.snowDepthRects[entry.Key] = this.GetRect(entry.Value);
+            foreach (var entry in sand) this.sandDepthRects[entry.Key] = this.GetRect(entry.Value);
             this.terrains.Clear();
             this.roofs.ToList().ForEach(t =>
             {
@@ -860,6 +888,21 @@ namespace QuestEditor_Library
                     this.disdestroy.Add(d.target.Cell - centre);
                 }
             });
+        }
+
+        private void TransformLayer<T>(Dictionary<T, List<CellRect>> layer, IntVec3 offset,
+            Func<IntVec3, IntVec3, IntVec3> transform)
+        {
+            foreach (T key in layer.Keys.ToArray())
+                layer[key] = this.GetRect(layer[key].SelectMany(rect => rect.Cells)
+                    .Select(cell => transform(offset, cell)).ToList());
+        }
+
+        private static void AddLayerCell<T>(Dictionary<T, List<IntVec3>> layer, T key, IntVec3 cell)
+        {
+            if (!layer.TryGetValue(key, out List<IntVec3> cells))
+                layer.Add(key, cells = new List<IntVec3>());
+            cells.Add(cell);
         }
 
         private void VisitPositions(Action<IntVec3> visit)
@@ -883,6 +926,10 @@ namespace QuestEditor_Library
                     foreach (IntVec3 cell in rect.Cells) visit(cell);
             foreach (List<CellRect> color in this.terrainsColorRect.Values)
                 foreach (CellRect rect in color)
+                    foreach (IntVec3 cell in rect.Cells) visit(cell);
+            foreach (List<CellRect> layer in this.temporaryTerrainRects.Values
+                .Concat(this.snowDepthRects.Values).Concat(this.sandDepthRects.Values))
+                foreach (CellRect rect in layer)
                     foreach (IntVec3 cell in rect.Cells) visit(cell);
             foreach (List<IntVec3> roof in this.roofs.Values) roof.ForEach(visit);
             foreach (List<CellRect> roof in this.roofRects.Values)
@@ -1106,6 +1153,9 @@ namespace QuestEditor_Library
         public Dictionary<string, List<IntVec3>> terrains = new Dictionary<string, List<IntVec3>>();
         public Dictionary<string, List<CellRect>> terrainsRect = new Dictionary<string, List<CellRect>>();
         public Dictionary<ColorDef, List<CellRect>> terrainsColorRect = new Dictionary<ColorDef, List<CellRect>>();
+        public Dictionary<string, List<CellRect>> temporaryTerrainRects = new Dictionary<string, List<CellRect>>();
+        public Dictionary<float, List<CellRect>> snowDepthRects = new Dictionary<float, List<CellRect>>();
+        public Dictionary<float, List<CellRect>> sandDepthRects = new Dictionary<float, List<CellRect>>();
         public List<ThingData> thingDatas = new List<ThingData>();
         public List<GenerationAction> generationActions = new List<GenerationAction>();
         public List<CustomMapStep> preCustomSteps = new List<CustomMapStep>();

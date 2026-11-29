@@ -12,7 +12,7 @@ internal static class Program
         {
             FieldInfo prefs = typeof(Prefs).GetField("data", BindingFlags.Static | BindingFlags.NonPublic)!;
             prefs.SetValue(null, RuntimeHelpers.GetUninitializedObject(prefs.FieldType));
-            Regions(); Selection(); Placement(); Roads(); Algorithms();
+            Regions(); SurfaceLayers(); Selection(); Placement(); Roads(); Algorithms();
             EcologyChecks.Run(Check, Reject);
             Console.WriteLine("COMPLETE " + passed); return 0;
         }
@@ -49,6 +49,48 @@ internal static class Program
         CQFMapRegion read = DirectXmlToObject.ObjectFromXml<CQFMapRegion>(document.DocumentElement!, false);
         Check(read.cells.SequenceEqual(region.cells) && read.protect && read.connections[0].cell == region.connections[0].cell && read.tags.Contains("MainCity"), "region native XML roundtrip");
         Check(registry.All[0].cells.Count == 400, "capturing and serializing do not mutate runtime region");
+    }
+
+    private static void SurfaceLayers()
+    {
+        var data = new CustomMapDataDef
+        {
+            defName = "CQF_Check_SurfaceLayers", rot = Rot4.North, size = new IntVec3(12, 1, 12),
+            temporaryTerrainRects = { ["ThinIce"] = new List<CellRect> { new CellRect(2, 3, 1, 1) } },
+            snowDepthRects = { [0.375f] = new List<CellRect> { new CellRect(4, 5, 1, 1) } },
+            sandDepthRects = { [0.625f] = new List<CellRect> { new CellRect(6, 7, 1, 1) } }
+        };
+        Check(data.GetAllPosition().ToHashSet().SetEquals(new[]
+        {
+            new IntVec3(2, 0, 3), new IntVec3(4, 0, 5), new IntVec3(6, 0, 7)
+        }), "surface layers participate in the map footprint");
+        Check(data.GetRotated(Rot4.East).GetAllPosition().ToHashSet().SetEquals(new[]
+        {
+            new IntVec3(3, 0, -2), new IntVec3(5, 0, -4), new IntVec3(7, 0, -6)
+        }), "rotation transforms all surface layers");
+        CustomMapDataDef shifted = data.GetNewDataUseNewOrigih(new IntVec3(1, 0, 1), Rot4.North);
+        Check(shifted.temporaryTerrainRects["ThinIce"].Single().Contains(new IntVec3(1, 0, 2)) &&
+            data.temporaryTerrainRects["ThinIce"].Single().Contains(new IntVec3(2, 0, 3)),
+            "origin changes leave the source surface layers intact");
+        var xml = new XmlDocument();
+        var originalCulture = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+            xml.LoadXml(data.SaveToXElement("map").ToString());
+            Check(xml.SelectSingleNode("/map/snowDepthRects/li/key")?.InnerText == "0.375",
+                "surface depth XML uses invariant decimal formatting");
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = originalCulture;
+        }
+        CustomMapDataDef loaded = DirectXmlToObject.ObjectFromXml<CustomMapDataDef>(xml.DocumentElement!, false);
+        Check(loaded.temporaryTerrainRects.Keys.SequenceEqual(data.temporaryTerrainRects.Keys) &&
+            loaded.snowDepthRects.Keys.SequenceEqual(data.snowDepthRects.Keys) &&
+            loaded.sandDepthRects.Keys.SequenceEqual(data.sandDepthRects.Keys) &&
+            loaded.GetAllPosition().ToHashSet().SetEquals(data.GetAllPosition()),
+            "all surface layers survive native map XML loading");
     }
 
     private static void Selection()

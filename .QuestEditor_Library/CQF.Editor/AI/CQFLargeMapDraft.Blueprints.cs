@@ -18,6 +18,7 @@ namespace QuestEditor_Library
             CustomMapDataDef source = candidates[0];
             if (source.customThings?.Count > 0 || source.zoneCores?.Count > 0 || source.pawns?.Count > 0 || source.specialSpawnPawns?.Count > 0 ||
                 source.lordDatas?.Count > 0 || source.routes?.Count > 0 || source.terrainsColorRect?.Count > 0 ||
+                source.temporaryTerrainRects.Count > 0 || source.snowDepthRects.Count > 0 || source.sandDepthRects.Count > 0 ||
                 source.thingDatas.Any(data => data.GetType() != typeof(ThingData) || data.targetKeys?.Count > 0))
                 throw new InvalidDataException("CQF_AI_LargeDraftBlueprintComplex");
             int rotation = Number(op, "rotation", source.rot.IsValid ? source.rot.AsInt : 0);

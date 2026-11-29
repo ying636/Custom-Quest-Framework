@@ -25,6 +25,7 @@ namespace QuestEditor_Library
             if (GenStep_SetTerrain.customMap != null) 
             {
                 GenStep_CustomMap.SetRoofAndTerrain(map, customMap,IntVec3.Zero);
+                GenStep_CustomMap.SetSurfaceDepths(map, customMap, IntVec3.Zero);
                 customMap = null;
             }
         }
