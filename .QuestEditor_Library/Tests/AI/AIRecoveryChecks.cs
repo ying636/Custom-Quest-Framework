@@ -27,6 +27,7 @@ internal static class AIRecoveryChecks
         harness.Transaction!.Undo();
         Check(((DialogTreeDef)current).label != "CQF_Check_Repaired", "the corrected edit remains undoable as one task");
         Check(!harness.Process("<assistant><reply>CQF_Check_Finished</reply></assistant>"), "a repaired request finishes when the model returns its final reply");
+        CheckRepeatedIdsAndPromptRefresh(model, catalog);
         CQFAIConversation extendedConversation = new(model, catalog);
         CQFAIHarness extended = new(model, catalog, extendedConversation, new CQFAIEditorContext("CQF_Check_Recovery", () => current, value => current = value), "", true, false);
         int completedCalls = 0;
@@ -59,6 +60,31 @@ internal static class AIRecoveryChecks
         extendedActivity.Complete();
         CQFAIActivity restoredActivity = CQFAIActivity.Restore(extendedActivity.Save());
         Check(restoredActivity.Operations.Count == 161 && restoredActivity.Operations.All(operation => operation.Succeeded == true), "extended task history restores all operations beyond the previous 96-operation limit");
+    }
+
+    private static void CheckRepeatedIdsAndPromptRefresh(CQFAIModel model, CQFAIResourceCatalog catalog)
+    {
+        DialogTreeDef target = new() { defName = "CQF_Check_BatchedResponse" };
+        int reads = 0, executed = 0;
+        CQFAIConversation conversation = new(model, catalog);
+        CQFAIEditorContext context = new(target.defName, () => { reads++; return target; }, _ => { });
+        CQFAIHarness harness = new(model, catalog, conversation, context, "", false, false);
+        harness.Registry.Register(new CQFAITool("cqf_check_batch", "CQF_Check_Batch", _ => new XElement("count", ++executed)));
+        string Batch(params string[] ids) => new XElement("assistant", new XElement("tools",
+            ids.Select(id => new CQFAIToolCall(id, "cqf_check_batch", new XElement("arguments")).ToXml())))
+            .ToString(SaveOptions.DisableFormatting);
+
+        int initialReads = reads;
+        Check(harness.Process(Batch("CQF_Check_Seen", "CQF_Check_Second", "CQF_Check_Third"))
+            && executed == 3 && reads == initialReads + 1, "a completed tool batch rebuilds the target prompt once");
+        Check(harness.RequestMessages.Any() && reads == initialReads + 1, "building request history reuses the prompt target type");
+
+        Check(harness.Process(Batch("CQF_Check_Fresh", "CQF_Check_Seen")) && executed == 3 && harness.Calls == 3,
+            "a repeated tool ID rejects the whole next batch before any sibling call executes");
+        Check(harness.LastResults.Single().Element("error")?.Attribute("code")?.Value == "CQF_AI_InvalidTool" &&
+            conversation.Messages.Last().Content.Contains("before any of its tools ran"), "rejection reports which response must be corrected without recording ambiguous calls");
+        Check(harness.Process(Batch("CQF_Check_Fresh", "CQF_Check_Reissued")) && executed == 5 && harness.Calls == 5,
+            "a corrected batch executes once and earlier results remain intact");
     }
 
     private static void Check(bool value, string name)

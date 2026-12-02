@@ -73,7 +73,7 @@ internal static class AIQueryChecks
         placement = catalog.Query(XElement.Parse("<queries><defs type='Verse.ThingDef' search='CQF_Check_DirectionalBuilding'/></queries>")).Descendants("placement").Single();
         Check(placement.Elements("rotation").All(rotation => rotation.Elements("interactionOffset").Count() == 2), "resource metadata preserves multiple operating cells for every orientation");
         Thing described = new Thing { def = directional, Position = new IntVec3(10, 0, 12), Rotation = Rot4.West };
-        XElement actual = (XElement)typeof(CQFAILiveMap).GetMethod("Describe", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, new object[] { described })!;
+        XElement actual = (XElement)typeof(CQFAILiveMap).GetMethod("Describe", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, new object[] { described, false })!;
         CellRect actualFootprint = described.OccupiedRect();
         Check((int)actual.Attribute("rotation")! == 3 && (int)actual.Element("footprint")!.Attribute("x")! == actualFootprint.minX
             && (int)actual.Element("footprint")!.Attribute("z")! == actualFootprint.minZ && (int)actual.Element("footprint")!.Attribute("width")! == 3,

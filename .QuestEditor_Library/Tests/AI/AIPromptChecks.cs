@@ -22,6 +22,10 @@ internal static class AIPromptChecks
         harness.Process(AIToolChecks.Response("CQF_Check_PromptSelect", "cqf_select_target", ("target_id", targetId)));
         Check(harness.Instructions.Contains("0=North") && !harness.Instructions.Contains("central gathering space") && !harness.Instructions.Contains("For a wooden house"),
             "selecting a map retains tool orientation documentation without injecting settlement or house design preferences");
+        Check(harness.Instructions.Contains("plan the requested entrances, destinations and connections") &&
+            harness.Instructions.Contains("use cqf_scene_checks to test requested routes") &&
+            harness.Instructions.Contains("report the preview and pending checks"),
+            "map authoring instructions call for planning and distinguish native route checks from draft preview");
         Check(!harness.Instructions.Contains(prompt) && harness.RequestMessages.Count(message => message.Content == prompt) == 1,
             "additional instructions remain separate and appear once after target changes and tool rounds");
         CustomQuestFramework_ModSetting setting = CustomQuestFramework_ModSetting.setting;

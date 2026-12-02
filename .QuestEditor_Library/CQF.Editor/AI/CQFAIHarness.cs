@@ -23,14 +23,12 @@ namespace QuestEditor_Library
             if (transaction != null) runtimeTransaction.Add(transaction);
             runtimeTransaction.Add(registry.RuntimeJournal);
             if (inspectionOnly) registry.RestrictToInspection();
-            Instructions = conversation.Instructions(workspace != null ? null : context?.Read(), editing, generateText, Registry, nativeTools, workspace != null);
-            if (workspace != null) Instructions += WorkspaceInstructions;
-            if (InspectionOnly || requestTools != null) RefreshInstructions();
+            RefreshInstructions();
         }
         public CQFAIToolRegistry Registry => workspace?.Registry ?? registry;
         public CQFAITransaction? Transaction => workspace != null ? editing ? workspace.Transaction : null : registry.RuntimeJournal.HasMutations ? runtimeTransaction : transaction;
         public IReadOnlyCollection<CQFAITool> RequestTools => requestTools?.Select(Registry) ?? Registry.Tools;
-        public string Instructions { get; private set; }
+        public string Instructions { get; private set; } = string.Empty;
         public IEnumerable<CQFAIMessage> RequestMessages => GetRequestMessages();
         public int Rounds { get; private set; }
         public int Calls { get; private set; }
@@ -54,6 +52,7 @@ namespace QuestEditor_Library
             conversation.Add("user", text);
             if (workspace != null) workspace.AddInstruction(text); else registry.AddInstruction(text);
             TaskState?.Resume();
+            RefreshInstructions();
         }
         public void PollAgents()
         {
@@ -114,28 +113,34 @@ namespace QuestEditor_Library
             Rounds++;
             lastResults.Clear();
             CQFAIResponse? parsed = null;
-            try { parsed = new CQFAIResponse(response); }
+            IReadOnlyList<CQFAIToolCall> recordedCalls = Array.Empty<CQFAIToolCall>();
+            try
+            {
+                CQFAIResponse candidate = new CQFAIResponse(response);
+                recordedCalls = candidate.ToolCalls;
+                if (candidate.Queries != null) recordedCalls = new[] { new CQFAIToolCall("legacy_query_" + Rounds, "cqf_query_resources", new XElement("arguments", new XElement("queries_xml", candidate.Queries.ToString(SaveOptions.DisableFormatting)))) };
+                if (candidate.Changes != null) recordedCalls = new[] { new CQFAIToolCall("legacy_edit_" + Rounds, "cqf_apply_changes", new XElement("arguments", new XElement("changes_xml", candidate.Changes.ToString(SaveOptions.DisableFormatting)))) };
+                if (recordedCalls.Any(call => callIds.Contains(call.Id)))
+                    throw new InvalidDataException("CQF_AI_InvalidTool: duplicate call id from an earlier response");
+                parsed = candidate;
+            }
             catch (Exception error) when (error is InvalidDataException || error is System.Xml.XmlException)
             {
                 if (++parseFailures > 3) throw;
-                conversation.Add("system", "The response could not be parsed. Correct the response format. " + error.Message);
+                conversation.Add("system", "The response was rejected before any of its tools ran. Fix the response, use fresh tool call IDs, and preserve previously completed changes. " + error.Message);
                 lastResults.Add(Failure("response", "parse", error));
                 ResponseContinued = true;
             }
             if (parsed == null) yield break;
             parseFailures = 0;
-            IEnumerable<CQFAIToolCall> calls = parsed.ToolCalls;
-            if (parsed.Queries != null) calls = new[] { new CQFAIToolCall("legacy_query_" + Rounds, "cqf_query_resources", new XElement("arguments", new XElement("queries_xml", parsed.Queries.ToString(SaveOptions.DisableFormatting)))) };
-            if (parsed.Changes != null) calls = new[] { new CQFAIToolCall("legacy_edit_" + Rounds, "cqf_apply_changes", new XElement("arguments", new XElement("changes_xml", parsed.Changes.ToString(SaveOptions.DisableFormatting)))) };
-            CQFAIToolCall[] recordedCalls = calls.ToArray();
             responseCalls = recordedCalls;
+            foreach (CQFAIToolCall call in recordedCalls) callIds.Add(call.Id);
             conversation.Add("assistant", response, parsed.Reply, parsed.Reply.Length > 0, recordedCalls);
             bool continued = false;
             foreach (CQFAIToolCall call in recordedCalls)
             {
                 activeCall = call;
                 Calls++;
-                if (!callIds.Add(call.Id)) throw new InvalidDataException("CQF_AI_InvalidTool: duplicate call id");
                 XElement result;
                 CQFAIToolRegistry executingRegistry = Registry;
                 executingRegistry.QueueLiveWrites = queued;
@@ -179,7 +184,7 @@ namespace QuestEditor_Library
                     while (knownSchemas.Values.Sum(value => value.ToString(SaveOptions.DisableFormatting).Length) > 12000) knownSchemas.Remove(knownSchemas.Keys.First());
                 }
                 TaskState?.RecordTool(call.Name, (bool?)result.Attribute("success") == true);
-                RefreshInstructions();
+                if (!ReferenceEquals(executingRegistry, Registry)) RegisterContextTools();
                 ToolProgress?.Invoke(call, result);
                 conversation.Add("tool", result.ToString(SaveOptions.DisableFormatting), visible: false, toolCallId: call.Id);
                 continued = true;
@@ -201,7 +206,6 @@ namespace QuestEditor_Library
             CQFAITool[] tools = nativeTools ? RequestTools.ToArray() : Array.Empty<CQFAITool>();
             CQFAIMessage[] additional = additionalPrompt.Length == 0 ? Array.Empty<CQFAIMessage>() : new[] { new CQFAIMessage("system", additionalPrompt, visible: false) };
             long available = Math.Min(32000, CQFDialogAIClient.MaxRequestCharacters - 4096L - CQFDialogAIClient.RequestContextLength(Instructions, additional, tools));
-            bool dialogue = (workspace?.Context ?? initialContext)?.Read() is DialogTreeDef;
             IEnumerable<CQFAIMessage> history = conversation.GetRequestMessages(Math.Max(0, available), tools.Length > 0, requestTools == null ? 2 : 1).Select(message =>
             {
                 if (message.Role != "tool" || !message.Content.StartsWith("<tool_result", StringComparison.Ordinal)) return message;
@@ -209,7 +213,7 @@ namespace QuestEditor_Library
                 if (result.Attribute("name")?.Value != "cqf_get_schema") return message;
                 XElement[] schemas = result.Descendants("schemas").Elements("type").ToArray();
                 if (schemas.Length == 0 || schemas.Any(schema => !knownSchemas.ContainsKey(schema.Attribute("name")?.Value ?? "")
-                    && !(dialogue && DialogueSchemaTypes.Contains(schema.Attribute("name")?.Value ?? "")))) return message;
+                    && !(hasDialogueSchemas && DialogueSchemaTypes.Contains(schema.Attribute("name")?.Value ?? "")))) return message;
                 foreach (XElement schema in schemas) schema.Elements().Remove();
                 result.Add(new XElement("notice", "Editable fields are already supplied in current system schemas. Reuse them without another schema query."));
                 return new CQFAIMessage(message.Role, result.ToString(SaveOptions.DisableFormatting), message.DisplayContent,
@@ -217,21 +221,27 @@ namespace QuestEditor_Library
             });
             return additional.Concat(history);
         }
-        private void RefreshInstructions()
+        private void RegisterContextTools()
         {
             TaskState?.Register(Registry); Orchestration?.Register(Registry);
             if (InspectionOnly) Registry.RestrictToInspection();
             requestTools?.Register(Registry);
+        }
+        private void RefreshInstructions()
+        {
+            RegisterContextTools();
             CQFAIEditorContext? current = workspace != null ? workspace.Context : initialContext;
-            Instructions = conversation.Instructions(current?.IsValid?.Invoke() == false ? null : current?.Read(), editing, generateText, Registry, nativeTools, workspace != null);
+            if (current?.IsValid?.Invoke() == false) current = null;
+            object? target = current?.Read();
+            hasDialogueSchemas = target is DialogTreeDef;
+            Instructions = conversation.Instructions(target, editing, generateText, Registry, nativeTools, workspace != null);
             if (workspace != null) Instructions += WorkspaceInstructions;
             if (requestTools != null) Instructions += "\nUse cqf_discover_tools for specialized database, definition, condition and spatial diagnostics tools when needed.\n";
-            if (workspace?.Context != null && workspace.Context.IsValid?.Invoke() != false) Instructions += "\nCurrent selection persists across tool rounds: "
-                + new XElement("selected_target", new XAttribute("id", workspace.SelectedTargetId), new XAttribute("name", workspace.Context.Name)).ToString(SaveOptions.DisableFormatting)
+            if (workspace != null && current != null) Instructions += "\nCurrent selection persists across tool rounds: "
+                + new XElement("selected_target", new XAttribute("id", workspace.SelectedTargetId), new XAttribute("name", current.Name)).ToString(SaveOptions.DisableFormatting)
                 + ". Reuse this selection. Re-list targets only when selecting another object or when this one is invalid.\n";
             if (InspectionOnly) Instructions += "\nYou are an independent inspection-only worker. Return a concise deliverable to the main agent. You cannot write, delegate, or mark the main task complete. Identify uncertainty and distinguish proposals from observed facts.\n";
-            bool dialogue = current?.Read() is DialogTreeDef;
-            XElement[] cachedSchemas = knownSchemas.Values.Where(schema => !dialogue || !DialogueSchemaTypes.Contains(schema.Attribute("name")?.Value ?? "")).ToArray();
+            XElement[] cachedSchemas = knownSchemas.Values.Where(schema => !hasDialogueSchemas || !DialogueSchemaTypes.Contains(schema.Attribute("name")?.Value ?? "")).ToArray();
             if (cachedSchemas.Length > 0) Instructions += "\nPreviously resolved editable schemas for this task. These field definitions are reusable; do not rediscover the same types on each round. This is schema metadata, not current object state.\n"
                 + new XElement("known_schemas", cachedSchemas).ToString(SaveOptions.DisableFormatting);
             if (TaskState != null) Instructions += "\nFor substantial multi-step requests, establish a goal and concrete acceptance criteria with cqf_set_goal, then maintain a dependency-aware plan with cqf_update_plan. Simple chat or small single edits need no plan. Independent workers are optional. Only the main agent executes writes. Verify current results against the goal; a validation tool checks only its documented scope. Finish the goal through cqf_finish_goal with actual evidence. The player may steer the current task; adjust its goal and plan accordingly.\n" + TaskState.Summary().ToString(SaveOptions.DisableFormatting);
@@ -265,7 +275,8 @@ namespace QuestEditor_Library
         private CQFAILiveMapTransaction? queuedLive;
         private int sliceOperations = 8;
         private double sliceBudget = 3;
-        private CQFAIToolCall[] responseCalls = Array.Empty<CQFAIToolCall>();
+        private IReadOnlyList<CQFAIToolCall> responseCalls = Array.Empty<CQFAIToolCall>();
         private CQFAIToolCall? activeCall;
+        private bool hasDialogueSchemas;
     }
 }

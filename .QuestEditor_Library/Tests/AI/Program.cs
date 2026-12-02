@@ -9,18 +9,19 @@ using Verse.AI;
 
 internal static class Program
 {
-    private static void Main()
+    private static void Main(string[] args)
     {
-        string game = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "..", "..", ".."));
+        string game = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "..", "..", ".."));
+        string mod = args.Length > 1 ? Path.GetFullPath(args[1]) : Path.Combine(game, "Mods", "CQF");
         AppDomain.CurrentDomain.AssemblyResolve += (_, request) =>
         {
             string path = Path.Combine(game, "RimWorldWin64_Data", "Managed", new AssemblyName(request.Name).Name + ".dll");
             return File.Exists(path) ? Assembly.LoadFrom(path) : null;
         };
-        try { Run(game); } catch (Exception error) { Console.WriteLine(error); Environment.Exit(1); }
+        try { Run(mod); } catch (Exception error) { Console.WriteLine(error); Environment.Exit(1); }
     }
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void Run(string game)
+    private static void Run(string modRoot)
     {
         UnityEngine.Debug.unityLogger.logHandler = new ChecksLogHandler();
         FieldInfo prefs = typeof(Prefs).GetField("data", BindingFlags.Static | BindingFlags.NonPublic)!;
@@ -113,7 +114,7 @@ internal static class Program
         Reject(() => changes.Build(map, XElement.Parse("<changes><place def='MissingResource' x='0' z='0'/></changes>"), "", false), "missing map resource rejected");
         Reject(() => changes.Build(map, XElement.Parse("<changes><terrain def='CQF_Check_Floor' x='63' z='63' width='2'/></changes>"), "", false), "map coordinate overflow rejected");
         CQFAIResourceCatalog catalog = new CQFAIResourceCatalog(model);
-        AIQueryChecks.Run(model, catalog, Path.Combine(game, "Mods", "CQF"));
+        AIQueryChecks.Run(model, catalog, modRoot);
         AIThingCatalogChecks.Run(model, catalog);
         AILiveFeatureChecks.Run(model, catalog);
         AIMapFeatureChecks.Run(model, catalog);
