@@ -9,11 +9,12 @@ namespace QuestEditor_Library;
 [HarmonyPatch(typeof(UI), nameof(UI.MapToUIPosition))]
 public static class Patch_CQFProjectionLabels
 {
-    public static void Postfix(Vector3 v, ref Vector2 __result)
+    public static bool Prefix(Vector3 v, ref Vector2 __result)
     {
-        if (CQFMapProjectionContext.Current is not { } context) return;
+        if (CQFMapProjectionContext.Current is not { } context) return true;
         Vector3 point = context.HostCamera.WorldToScreenPoint(context.Projection.ToHost(v)) / Prefs.UIScale;
         __result = new Vector2(point.x, UI.screenHeight - point.y);
+        return false;
     }
 }
 #endif

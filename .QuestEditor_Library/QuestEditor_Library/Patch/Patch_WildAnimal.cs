@@ -10,13 +10,12 @@ namespace QuestEditor_Library
     [HarmonyPatch(typeof(WildAnimalSpawner), "AnimalEcosystemFull", MethodType.Getter)]
     public class Patch_WildAnimal
     {
-        [HarmonyPostfix]
-        public static void postfix(WildAnimalSpawner __instance, ref bool __result, Map ___map)
+        [HarmonyPrefix]
+        public static bool Prefix(ref bool __result, Map ___map)
         {
-            if (___map.Parent is MapParent_Custom)
-            {
-                __result = true;
-            }
+            if (___map.Parent is not MapParent_Custom) return true;
+            __result = true;
+            return false;
         }
     }
 }

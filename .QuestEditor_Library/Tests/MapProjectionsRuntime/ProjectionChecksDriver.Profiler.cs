@@ -33,7 +33,9 @@ public sealed partial class ProjectionChecksDriver
         prefs.instrumentationTargets = new()
         {
             "CQF.MapProjections!QuestEditor_Library.MapComponent_CQFMapProjections::MapComponentDraw",
-            "CQF.MapProjections!QuestEditor_Library.GameComponent_CQFProjectionUI::GameComponentOnGUI"
+            "CQF.MapProjections!QuestEditor_Library.GameComponent_CQFProjectionUI::GameComponentOnGUI",
+            "CQF.MapProjections!QuestEditor_Library.CQFMapProjectionContext::BeginGUI",
+            "CQF.MapProjections!QuestEditor_Library.CQFMapProjectionRenderer::GetInputCamera"
         };
         prefs.instrumentation = true;
         prefs.allocTracking = true;

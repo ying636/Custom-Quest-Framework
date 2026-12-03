@@ -1,5 +1,7 @@
 using System.Text.Json;
+using HarmonyLib;
 using QuestEditor_Library;
+using RimWorld;
 using UnityEngine;
 using Verse;
 using Verse.ProfilerUI;
@@ -10,8 +12,15 @@ namespace CQF.CorePerformanceChecks;
 
 public sealed partial class PerformanceChecksDriver
 {
-    private static IEnumerable<object?> Profile(MapComponent_CustomMapData data, CustomTrap[] traps, Action<CustomTrap> tickTrap)
+    private static IEnumerable<object?> Profile(MapComponent_CustomMapData data, CustomTrap[] traps, Action<CustomTrap> tickTrap,
+        Map map, Map submap)
     {
+        Func<WildAnimalSpawner, bool> ecosystemFull = AccessTools.PropertyGetter(typeof(WildAnimalSpawner), nameof(WildAnimalSpawner.AnimalEcosystemFull))
+            .CreateDelegate<Func<WildAnimalSpawner, bool>>();
+        Func<MixedBiomeMapComponent, IntVec3, BiomeDef> biomeAt = AccessTools.Method(typeof(MixedBiomeMapComponent), nameof(MixedBiomeMapComponent.GetBiomeAt))
+            .CreateDelegate<Func<MixedBiomeMapComponent, IntVec3, BiomeDef>>();
+        MixedBiomeMapComponent submapBiomes = submap.MixedBiomeComp;
+        IntVec3 submapCenter = submap.Center;
         ProfilerPrefsData prefs = ProfilerPrefs.Current;
         List<string> oldTargets = prefs.instrumentationTargets;
         bool oldInstrumentation = prefs.instrumentation, oldAlloc = prefs.allocTracking, oldMute = prefs.autoMuteTrivial, oldMain = prefs.mainThreadOnly;
@@ -35,8 +44,18 @@ public sealed partial class PerformanceChecksDriver
         {
             Check(ProfilerInstrumentation.IsSupported && ProfilerInstrumentation.IsEnabled && FrameProfiler.AllocationTrackingSupported,
                 "native profiler and allocation tracking are available");
-            foreach (string scenario in new[] { "MapEmpty", "Map100Schedules", "100IdleTraps", "100PollingTraps", "100TriggeredTraps" })
+            foreach (string scenario in new[] { "MapEmpty", "Map100Schedules", "100IdleTraps", "100PollingTraps", "100TriggeredTraps", "MainMapAnimals", "SubmapAnimals", "NonMixedCellBiome" })
             {
+                WildAnimalSpawner? spawner = scenario switch
+                {
+                    "MainMapAnimals" => map.wildAnimalSpawner,
+                    "SubmapAnimals" => submap.wildAnimalSpawner,
+                    _ => null
+                };
+                bool profileBiome = scenario == "NonMixedCellBiome";
+                BiomeDef expectedBiome = profileBiome ? submap.Biome : null!;
+                int fullEcosystems = 0, matchingBiomes = 0;
+                bool expectedFull = spawner != null && ecosystemFull(spawner);
                 data.pawnSpawnDatas_Tick.Clear();
                 if (scenario == "Map100Schedules")
                     for (int i = 0; i < 100; i++) data.pawnSpawnDatas_Tick.Add(new PawnDataWithPosAndTime
@@ -59,7 +78,17 @@ public sealed partial class PerformanceChecksDriver
                     long before = GC.GetAllocatedBytesForCurrentThread();
                     using (FrameProfiler.Scope(label))
                     {
-                        if (scenario.StartsWith("Map", StringComparison.Ordinal))
+                        if (spawner != null)
+                        {
+                            for (int i = 0; i < 1000; i++)
+                                if (ecosystemFull(spawner)) fullEcosystems++;
+                        }
+                        else if (profileBiome)
+                        {
+                            for (int i = 0; i < 1000; i++)
+                                if (biomeAt(submapBiomes, submapCenter) == expectedBiome) matchingBiomes++;
+                        }
+                        else if (scenario.StartsWith("Map", StringComparison.Ordinal))
                             for (int i = 0; i < 1000; i++) data.MapComponentTick();
                         else
                             for (int repeat = 0; repeat < 10; repeat++)
@@ -69,6 +98,10 @@ public sealed partial class PerformanceChecksDriver
                     yield return null;
                 }
                 session.SetPaused(true);
+                if (spawner != null)
+                    Check(fullEcosystems == (expectedFull ? 150000 : 0), "animal capacity stays consistent across samples: " + scenario);
+                if (profileBiome)
+                    Check(matchingBiomes == 150000, "non-mixed cell biome stays consistent across samples");
                 if (scenario == "Map100Schedules")
                     Check(data.pawnSpawnDatas_Tick.All(schedule => schedule.time == 150000), "all scheduled spawn timers advance once per measured call");
                 if (scenario == "100TriggeredTraps")
@@ -94,6 +127,7 @@ public sealed partial class PerformanceChecksDriver
                     "native profiler captures the measured outer workload: " + scenario);
                 Check(observedCalls == 120000, "fixed workload call count matches between runs: " + scenario);
                 results.Add(new { Scenario = scenario, Frames = 120, ObservedCalls = observedCalls, DirectAllocatedBytes = allocated,
+                    AnimalEcosystemFull = spawner == null ? (bool?)null : expectedFull,
                     ProfilerInstrumentation.InstrumentedMethodCount, Scopes = scopes,
                     NativeFrames = frames.Select(frame => new { frame.frameIndex, frame.totalMs, frame.tickDelta }).ToArray() });
             }

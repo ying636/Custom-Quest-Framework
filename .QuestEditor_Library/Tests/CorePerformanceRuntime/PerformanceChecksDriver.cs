@@ -3,6 +3,7 @@ using System.Text.Json;
 using HarmonyLib;
 using QuestEditor_Library;
 using RimWorld;
+using RimWorld.Planet;
 using UnityEngine;
 using Verse;
 using Verse.ProfilerUI;
@@ -63,15 +64,67 @@ public sealed partial class PerformanceChecksDriver : MonoBehaviour
         Action<CustomTrap> tickTrap = AccessTools.Method(typeof(CustomTrap), "Tick").CreateDelegate<Action<CustomTrap>>();
         Check(!CQFModuleLoader.IsLoaded("MapProjections") && !CQFModuleLoader.DomainLoaded, "main library workloads require no optional module");
         CheckBehavior(data, traps[0], tickTrap, map);
+        Map submap = GenerateAnimalCheckMap(map);
+        Check(submap.Parent is MapParent_Custom && submap.wildAnimalSpawner.AnimalEcosystemFull,
+            "CQF submaps report a full animal ecosystem");
+        CheckCellBiome(submap);
         File.WriteAllText(Path.Combine(Bootstrap.Output, "Scene.json"), JsonSerializer.Serialize(new
         {
             Save = save, SHA256 = sceneHash, Map = map.uniqueID, MapSize = map.Size.ToString(), Traps = traps.Length,
+            MainMapPawns = map.mapPawns.AllPawnsSpawned.Count, SubmapPawns = submap.mapPawns.AllPawnsSpawned.Count,
+            SubmapBiome = submap.Biome.defName, ModsConfig.OdysseyActive,
+            CoreHarmonyTargets = new Harmony("QF_Patch").GetPatchedMethods().Count(),
+            CellBiomePatched = Harmony.GetPatchInfo(AccessTools.Method(typeof(MixedBiomeMapComponent), nameof(MixedBiomeMapComponent.GetBiomeAt)))
+                ?.Owners.Contains("QF_Patch") == true,
             CoreSHA256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(CustomTrap).Assembly.Location))),
             FixedWorkload = "1000 direct calls per sample frame, 30 warmup frames, 120 sampled frames; game simulation paused"
         }, new JsonSerializerOptions { WriteIndented = true }));
-        foreach (object? wait in Profile(data, traps, tickTrap)) yield return wait;
+        foreach (object? wait in Profile(data, traps, tickTrap, map, submap)) yield return wait;
         foreach (CustomTrap trap in traps) trap.Destroy();
         data.pawnSpawnDatas_Tick.Clear();
+    }
+
+    private static Map GenerateAnimalCheckMap(Map source)
+    {
+        MapParent_Custom parent = (MapParent_Custom)WorldObjectMaker.MakeWorldObject(QEDefOf.QE_CustomMap_SubMap);
+        parent.Tile = new PlanetTile(0, source.Tile.Layer);
+        while (Current.Game.Maps.Any(map => map.Tile == parent.Tile))
+            parent.Tile = new PlanetTile(parent.Tile.tileId + 1, source.Tile.Layer);
+        parent.permanent = true;
+        parent.SetFaction(Faction.OfPlayer);
+        return GameTools.GenerateSubMap(new IntVec3(40, 1, 40), parent, parent.def.mapGenerator,
+            Enumerable.Empty<GenStepWithParams>(), source);
+    }
+
+    private static void CheckCellBiome(Map map)
+    {
+        MixedBiomeMapComponent mixed = map.MixedBiomeComp;
+        MapComponent_CQFEcology ecology = map.GetComponent<MapComponent_CQFEcology>();
+        BiomeDef originalBiome = map.Biome;
+        BiomeDef overrideBiome = BiomeDefOf.TemperateForest;
+        Check(originalBiome != overrideBiome && !mixed.IsMixedBiome && mixed.GetBiomeAt(map.Center) == originalBiome,
+            "non-mixed submap initially resolves its native biome");
+        ecology.Biome = overrideBiome;
+        Check(mixed.GetBiomeAt(map.Center) == overrideBiome && mixed.GetBiomeAt(IntVec3.Invalid) == overrideBiome,
+            "non-mixed biome queries preserve the overridden map biome and original out-of-bounds behavior");
+        mixed.biomeGrid = new bool[map.Area];
+        mixed.biomeGrid[map.cellIndices.CellToIndex(map.Center)] = true;
+        mixed.secondaryBiome = originalBiome;
+        try
+        {
+            Check(mixed.GetBiomeAt(map.Center) == overrideBiome && mixed.GetBiomeAt(IntVec3.Zero) == overrideBiome,
+                "ecology override applies to both biome zones");
+            Check(mixed.GetBiomeAt(IntVec3.Invalid) == (ModsConfig.OdysseyActive ? null : overrideBiome),
+                "mixed biome out-of-bounds query follows the active DLC rules");
+            ecology.Biome = null;
+            Check(mixed.GetBiomeAt(map.Center) == originalBiome, "removing the override restores the native biome query");
+        }
+        finally
+        {
+            ecology.Biome = null;
+            mixed.biomeGrid = null;
+            mixed.secondaryBiome = null;
+        }
     }
 
     private static void CheckBehavior(MapComponent_CustomMapData data, CustomTrap trap, Action<CustomTrap> tickTrap, Map map)

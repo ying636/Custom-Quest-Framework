@@ -2,6 +2,7 @@
     [string]$RunRoot = 'D:/RimWorld-Dev/TestWorkspaces/CQFMapProjections',
     [ValidateSet('English','ChineseSimplified')][string]$Language = 'ChineseSimplified',
     [switch]$CameraPlus,
+    [switch]$NoOdyssey,
     [switch]$Profile,
     [switch]$CorePerformance,
     [switch]$DomainPerformance,
@@ -71,6 +72,7 @@ $taskDeclaration = if($taskFeatureEnabled -or $DomainPerformance -or $ContentChe
 ('<loadFolders><v1.7><li>/</li>' + $taskDeclaration + '</v1.7></loadFolders>') | Set-Content -LiteralPath (Join-Path $taskFixture 'LoadFolders.xml') -Encoding utf8
 Copy-Item -LiteralPath (Join-Path $taskCandidate 'About/About.xml') -Destination (Join-Path $taskProject 'About/About.xml') -Force
 $taskMods = @('brrainz.harmony','ludeon.rimworld','ludeon.rimworld.royalty','ludeon.rimworld.ideology','ludeon.rimworld.biotech','ludeon.rimworld.anomaly','ludeon.rimworld.odyssey','hailuan.customquestframework','local.cqfprojectionchecks','trigger.logsyncmod')
+if ($NoOdyssey) { $taskMods = @($taskMods | Where-Object { $_ -ne 'ludeon.rimworld.odyssey' }) }
 if ($CameraPlus) { $taskMods += 'brrainz.cameraplus' }
 if ($BloodSeaSurface) { $taskMods += 'hailuan.ritesofthesilenthouse' }
 $taskArguments = @('-savedatafolder=D:/RimWorld-Dev/SaveData','-NoFileLog','-quicktest','-cqfprojectionchecks',('-cqfprojectionmodules=' + $Modules),('-cqfprojectionoutput=' + $taskOutput))

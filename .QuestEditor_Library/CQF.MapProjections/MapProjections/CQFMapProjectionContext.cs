@@ -16,7 +16,6 @@ public sealed class CQFMapProjectionContext : IDisposable
         Projection = projection;
         HostCamera = hostCamera;
         RenderCamera = renderCamera;
-        InputCamera = renderCamera == null ? projection.GetInputCamera(hostCamera) : null;
         AllowsOutsidePointer = Find.Selector.dragBox.active || Find.DesignatorManager.Dragger.Dragging;
         Current = this;
         invalidateCameraPlus?.Invoke();
@@ -25,7 +24,7 @@ public sealed class CQFMapProjectionContext : IDisposable
     public CQFMapProjection Projection { get; }
     public Camera HostCamera { get; }
     public Camera? RenderCamera { get; }
-    public Camera? InputCamera { get; }
+    public Camera? InputCamera => RenderCamera == null ? inputCamera ??= Projection.GetInputCamera(HostCamera) : null;
     public bool AllowsOutsidePointer { get; }
     public CellRect VisibleCells
     {
@@ -83,6 +82,8 @@ public sealed class CQFMapProjectionContext : IDisposable
 
     public static CQFMapProjectionContext? BeginGUI()
     {
+        bool canPick = Event.current is { type: EventType.MouseDown, button: <= 1 };
+        if (!canPick && Focused == null) return null;
         if (GameComponent_CQFProjectionUI.Instance?.Session != null) return null;
         Map? host = HostMap;
         if (host == null || !WorldRendererUtility.DrawingMap || focusedHost != null && focusedHost != host
@@ -91,8 +92,7 @@ public sealed class CQFMapProjectionContext : IDisposable
             ReleaseFocus();
             return null;
         }
-        Event ev = Event.current;
-        if (ev.type == EventType.MouseDown && ev.button <= 1 && Find.WindowStack.GetWindowAt(UI.MousePositionOnUIInverted) == null)
+        if (canPick && Find.WindowStack.GetWindowAt(UI.MousePositionOnUIInverted) == null)
         {
             Vector3 mouse = UI.UIToMapPosition(UI.MousePositionOnUI);
             CQFMapProjection? hit = host.GetComponent<MapComponent_CQFMapProjections>().Projections
@@ -122,8 +122,8 @@ public sealed class CQFMapProjectionContext : IDisposable
 
     public static void NotifyViewChanged(CQFMapProjection projection)
     {
-        if (Current?.Projection != projection) return;
-        if (Current.RenderCamera == null) projection.GetInputCamera(Current.HostCamera);
+        if (Current is not { } context || context.Projection != projection) return;
+        if (context.RenderCamera == null) context.inputCamera = projection.GetInputCamera(context.HostCamera);
         invalidateCameraPlus?.Invoke();
     }
 
@@ -133,20 +133,19 @@ public sealed class CQFMapProjectionContext : IDisposable
         if (fastUI == null) return null;
         try
         {
-            List<FieldInfo> frames = new();
+            List<AccessTools.FieldRef<int>> frames = new();
             foreach (string name in new[] { "lastUpdateFrameForCurUICellSize", "lastUpdateFrameForMouseMapPosition", "lastUpdateFrameForMousePositionOnUIInverted" })
             {
                 FieldInfo? field = AccessTools.Field(fastUI, name);
                 if (field == null || !field.IsStatic || field.FieldType != typeof(int)) throw new MissingFieldException(fastUI.FullName, name);
-                frames.Add(field);
+                frames.Add(AccessTools.StaticFieldRefAccess<int>(field));
             }
             Type cache = AccessTools.TypeByName("CameraPlus.MarkerDecisionCache") ?? throw new TypeLoadException("CameraPlus.MarkerDecisionCache");
             MethodInfo clear = AccessTools.Method(cache, "Clear", Type.EmptyTypes) ?? throw new MissingMethodException(cache.FullName, "Clear");
             Action clearDecisions = clear.CreateDelegate<Action>();
-            object invalidFrame = -1;
             return () =>
             {
-                foreach (FieldInfo frame in frames) frame.SetValue(null, invalidFrame);
+                foreach (AccessTools.FieldRef<int> frame in frames) frame() = -1;
                 clearDecisions();
             };
         }
@@ -173,6 +172,7 @@ public sealed class CQFMapProjectionContext : IDisposable
     }
 
     private readonly CQFMapProjectionContext? previous;
+    private Camera? inputCamera;
     private static readonly Action? invalidateCameraPlus = CreateCameraPlusInvalidator();
     private static Map? focusedHost;
 }

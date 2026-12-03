@@ -82,12 +82,17 @@ public sealed class GameComponent_CQFProjectionUI : GameComponent, IDisposable
     {
         if (disposed || Current.ProgramState != ProgramState.Playing || !WorldRendererUtility.DrawingMap
             || CQFMapProjectionContext.HostMap is not { } host || Find.ScreenshotModeHandler.Active) return;
-        using CQFUIScope scope = new(UI.screenWidth, UI.screenHeight);
-        if (Session != null) { Session.OnGUI(); return; }
+        if (Session is { } session)
+        {
+            using CQFUIScope scope = new(UI.screenWidth, UI.screenHeight);
+            session.OnGUI();
+            return;
+        }
         if (Find.WindowStack.AnyWindowAbsorbingAllInput) return;
         DrawViewportFrames(host);
         if (ShowControls && CQFMapProjectionContext.Focused is { } focused)
         {
+            using CQFUIScope scope = new(UI.screenWidth, UI.screenHeight);
             Rect status = new(UI.screenWidth - 342f, 94f, 330f, 28f);
             Text.Anchor = TextAnchor.MiddleRight;
             Widgets.Label(status, "CQF_MP_Playing".Translate(focused.DisplayName));
@@ -137,16 +142,22 @@ public sealed class GameComponent_CQFProjectionUI : GameComponent, IDisposable
 
     private void DrawViewportFrames(Map host)
     {
-        Camera camera = CQFMapProjectionContext.Current?.HostCamera ?? Current.Camera;
-        foreach (CQFMapProjection projection in host.GetComponent<MapComponent_CQFMapProjections>().Projections)
+        IReadOnlyList<CQFMapProjection> projections = host.GetComponent<MapComponent_CQFMapProjections>().Projections;
+        Camera? camera = null;
+        for (int index = 0; index < projections.Count; index++)
         {
+            CQFMapProjection projection = projections[index];
             if (!projection.CanControl) continue;
+            camera ??= CQFMapProjectionContext.Current?.HostCamera ?? Current.Camera;
             Rect rect = projection.ScreenRect(camera);
             if (CQFMapProjectionContext.Focused != projection && !Mouse.IsOver(rect)) continue;
             Color previous = GUI.color;
-            GUI.color = CQFUIStyle.Accent;
-            Widgets.DrawBox(rect, 1);
-            GUI.color = previous;
+            try
+            {
+                GUI.color = CQFUIStyle.Accent;
+                Widgets.DrawBox(rect, 1);
+            }
+            finally { GUI.color = previous; }
             TooltipHandler.TipRegion(rect, (projection.CanZoom ? "CQF_MP_NavigateTip" : "CQF_MP_NavigateLockedTip").Translate());
         }
     }

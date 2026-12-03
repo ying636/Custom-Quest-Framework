@@ -56,6 +56,16 @@ public sealed partial class ProjectionChecksDriver
             using (new CQFMapProjectionContext(control, Current.Camera))
                 Check(UI.MouseCell() == IntVec3.Invalid && !UI.MouseMapPosition().InBounds(source!), "native camera conversion preserves both distinct mouse boundary guards");
             Bootstrap.MousePosition = null;
+            using CQFMapProjection probe = control.Copy();
+            probe.ZoomView(0.5f, probe.SourceBounds.CenterCell.ToVector3Shifted());
+            Camera nativeCamera = Current.Camera;
+            using CQFMapProjectionContext outer = new(probe, nativeCamera);
+            Camera inputCamera = outer.InputCamera!;
+            Vector3 beforePan = inputCamera.transform.position;
+            using (new CQFMapProjectionContext(probe, nativeCamera)) probe.PanView(new Vector2(2f, 0f));
+            Check(ReferenceEquals(Find.Camera, inputCamera) && inputCamera.transform.position != beforePan
+                && (inputCamera.transform.position - probe.ToSource(nativeCamera.transform.position)).sqrMagnitude < 0.001f,
+                "a nested view change refreshes the camera already read in the outer projection scope");
         };
         runInput = true;
         while (runInput) yield return null;
