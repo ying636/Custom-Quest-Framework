@@ -30,6 +30,10 @@ public sealed partial class MapComponent_Domain
         destination.anchor = anchor;
         destination.participants = participants.ToList();
         destination.layout = layout;
+#if RIMWORLD_1_7
+        CustomMapBackgroundData? currentBackground = MapComponent_CustomMapData.GetComp(map).background;
+        destination.panoramaBackground = (IsBattlefield ? panoramaBackground ?? currentBackground : currentBackground)?.Copy() ?? new();
+#endif
         destination.worker!.Domain = destination;
         destination.layout?.MoveTo(destination, map.Size, offset);
         transferLayoutMoved = true;
@@ -87,6 +91,9 @@ public sealed partial class MapComponent_Domain
         if (InstanceCount < 2) return;
         contest = new DomainContest(this, terrains[1]);
         contest.InitializeScene(this, terrains, centers);
+#if RIMWORLD_1_7
+        RefreshContestBackground();
+#endif
     }
 
     internal void DetachTransferredScene()

@@ -152,6 +152,7 @@ component.Remove("MyMod_Observation");
 ## 子 Mod 适配
 
 - 用宿主的 `MapComponent_CQFMapProjections.Add/Set/Remove` 或 CQF 动作管理投影，标识使用子 Mod 自身前缀。来源可使用地图系统已有的自定义地图与休眠地图。
+- 子 Mod 可给指定投影设置 `RefreshFramesForView`，在有可见区域且未进入操作焦点时按帧返回 1–60 的刷新间隔。回调接收投影、宿主相机和未裁剪的屏幕矩形（UI 坐标），可按地图层级或画面大小判断远近。获得操作焦点时逐帧刷新。来源预览继续使用 `refreshFrames`。回调随内存中的 `Copy()` 保留，读档后由子 Mod 重新绑定。未绑定时使用配置里的 `refreshFrames`。
 - `ToSource`、`ToHost`、`ScreenRect` 与 `DestinationBounds` 提供相同坐标规则；使用实际占地属性，避免在 1:1 模式仍读取配置里的旧宽高。
 - `Texture` 现在可能只包含屏幕可见的来源区域；直接消费该纹理的子 Mod 必须用 `TextureBounds` 获取实际来源浮点矩形，不能默认纹理始终覆盖 `ViewRect`。纹理尚未建立时该矩形为空。`RenderPreview` 继续捕获完整视区。
 - `CQFMapProjectionContext.Current` 暴露当前投影、宿主相机与来源绘制/输入状态；`IsRendering` 可用于识别离屏捕获。来源地图的 MapComponent 绘制会被捕获，依赖全局屏幕的特殊 UI 或缓存需按此状态适配。

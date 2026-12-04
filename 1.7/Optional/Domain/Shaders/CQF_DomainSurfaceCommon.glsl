@@ -1,4 +1,5 @@
 #include "CQF_DomainContact.glsl"
+#include "CQF_DomainTerritorySampling.glsl"
 layout(set = 2, binding = 0) uniform MaterialUniforms
 {
     vec4 _Color;
@@ -26,11 +27,11 @@ float domainTerritoryMask(vec2 point)
         && all(greaterThanEqual(point,vec2(0.0))) && all(lessThan(point,uMaterial._TerritoryProtectionState.xy)))
     {
         ivec2 cell = clamp(ivec2(floor(point)),ivec2(0),ivec2(uMaterial._TerritoryProtectionState.xy)-1);
-        vec4 protection = texelFetch(_TerritoryProtection,cell,0);
+        vec4 protection = texelFetch(_TerritoryProtection,cqfTerritoryTexel(cell,ivec2(uMaterial._TerritoryProtectionState.xy)),0);
         if (protection.g > 0.5) mask = 1.0-abs(protection.r-uMaterial._TerritoryProtectionState.z);
         else if (protection.a > 0.5)
         {
-            float front = texture(_TerritoryProtection,point/uMaterial._TerritoryProtectionState.xy).b*16.0-8.0;
+            float front = texture(_TerritoryProtection,cqfTerritoryUv(point,uMaterial._TerritoryProtectionState.xy)).b*16.0-8.0;
             mask = smoothstep(-0.2,0.2,front*(uMaterial._TerritoryProtectionState.z > 0.5 ? 1.0 : -1.0));
         }
     }
@@ -67,7 +68,7 @@ vec4 domainSurface(vec2 point)
         if (uMaterial._SurfaceClash.w > 4.5)
         {
             float time = uMaterial._SurfaceState.x;
-            float distance = texture(_TerritoryProtection,point/uMaterial._TerritoryProtectionState.xy).b*16.0-8.0;
+            float distance = texture(_TerritoryProtection,cqfTerritoryUv(point,uMaterial._TerritoryProtectionState.xy)).b*16.0-8.0;
             float wave = sin(point.y*1.1-time*1.7+sin(point.y*0.43+time)*2.4)*0.38
                 +sin(point.y*3.9+time*2.3)*0.13+uMaterial._SurfaceClash.y*sin(point.y*0.8-time*8.0)*0.25;
             float direction = uMaterial._TerritoryProtectionState.z > 0.5 ? 1.0 : -1.0;

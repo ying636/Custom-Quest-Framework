@@ -24,38 +24,14 @@ public sealed partial class CQFDomainRuntime
     }
 
     public bool HasAvailableBattlefield(DomainDef first, DomainDef second)
-    {
-        IntVec3 size = BattlefieldSize(first, second);
-        return domainMaps.Any(map => !map.Disposed && !map.Parent.Destroyed && map.Size == size
-            && map.GetComponent<MapComponent_Domain>().IsBattlefield && map.GetComponent<MapComponent_Domain>().Available
-            && map.mapPawns.AllPawns.Count == 0);
-    }
+        => HasSizedBattlefield(BattlefieldSize(first, second));
 
     internal void PrepareBattlefield(DomainDef first, DomainDef second, Map source)
-    {
-        if (HasAvailableBattlefield(first, second)) return;
-        MapParent_Domain parent = (MapParent_Domain)WorldObjectMaker.MakeWorldObject(
-            DefDatabase<WorldObjectDef>.GetNamed("CQF_DomainBattlefield"));
-        parent.SetFaction(Faction.OfPlayer);
-        parent.mapGenerator = DefDatabase<MapGeneratorDef>.GetNamed("CQF_DomainBattlefieldGenerator");
-        Map map = GameTools.GenerateSubMap(BattlefieldSize(first, second), parent, parent.mapGenerator,
-            Array.Empty<GenStepWithParams>(), source);
-        MapComponent_Domain domain = map.GetComponent<MapComponent_Domain>();
-        domain.Configure(first);
-        domain.MarkBattlefield();
-        domainMaps.Add(map);
-        parent.sourceMap = null;
-        host.Hibernate(map);
-        Log.Message("[CQF] Prepared contest battlefield " + map.uniqueID + " size=" + map.Size + ".");
-    }
+        => PrepareSizedBattlefield(BattlefieldSize(first, second), first, source);
 
-    private Map AcquireBattlefield(DomainDef first, DomainDef second, Map source)
+    private Map AcquireBattlefield(IntVec3 size, DomainDef first, Map source)
     {
-        PrepareBattlefield(first, second, source);
-        IntVec3 size = BattlefieldSize(first, second);
-        Map map = domainMaps.First(candidate => !candidate.Disposed && !candidate.Parent.Destroyed && candidate.Size == size
-            && candidate.GetComponent<MapComponent_Domain>().IsBattlefield && candidate.GetComponent<MapComponent_Domain>().Available
-            && candidate.mapPawns.AllPawns.Count == 0);
+        Map map = PrepareSizedBattlefield(size, first, source);
         if (host.IsHibernating(map) || host.IsHibernateRequested(map)) host.Activate(map);
         map.GetComponent<MapComponent_Domain>().Configure(first);
         ((MapParent_Domain)map.Parent).sourceMap = source;

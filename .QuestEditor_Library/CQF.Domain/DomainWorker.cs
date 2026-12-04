@@ -36,6 +36,9 @@ public class DomainWorker : IExposable, IDisposable
     public virtual void ContestStarted() { }
     public virtual void PreparingContest() { }
     public virtual void MapTransferred(Map previous, IntVec3 offset) { }
+#if RIMWORLD_1_7
+    public virtual void DrawContestPanorama(DomainPanoramaDraw draw) { }
+#endif
     public virtual void TerritoryChanged() { }
     public virtual void Entered(IReadOnlyList<Pawn> entrants) { }
     public virtual void BeforeReturn(bool visible) { }

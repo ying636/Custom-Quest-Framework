@@ -15,8 +15,11 @@ public sealed class DomainFusionTransition : DomainTransition
                 { name = "CQF_FusedDomainSource", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             if (!snapshot.Create()) throw new InvalidOperationException("[CQF] Could not allocate fused domain snapshot.");
             material = new Material(DefDatabase<ShaderDef>.GetNamed("CQF_DomainFusionTransition").Shader);
-            if (fusion.FirstDefinition.surface != null) firstSurface = new DomainSurfaceVisuals(fusion.FirstDefinition.surface);
-            if (fusion.Second.Definition.surface != null) secondSurface = new DomainSurfaceVisuals(fusion.Second.Definition.surface);
+            if (!fusion.IsMultilateral)
+            {
+                if (fusion.FirstDefinition.surface != null) firstSurface = new DomainSurfaceVisuals(fusion.FirstDefinition.surface);
+                if (fusion.Second.Definition.surface != null) secondSurface = new DomainSurfaceVisuals(fusion.Second.Definition.surface);
+            }
             material.SetFloat("_Mode", firstSurface == null || secondSurface == null ? 1f : 0f);
             Vector3 first = camera.WorldToViewportPoint(fusion.FirstPosition.ToVector3Shifted());
             Vector3 second = camera.WorldToViewportPoint(fusion.Second.Position.ToVector3Shifted());

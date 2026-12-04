@@ -268,6 +268,8 @@ overview 只负责系统归类，不在这里维护 Pawn 细节，避免和 `cqf
 
 领域由独立的 `CQF.Domain.dll` 提供，核心入口为 `DomainDef`、`CQFDomainRuntime`、`MapComponent_Domain` 和 `DomainWorker`，命名空间仍为 `QuestEditor_Library`。子 Mod 须在自己的 `LoadFolders.xml` 中使用 `RequiresCQFModule="Domain"` 声明需求；没有启用的子 Mod 请求时不加载领域 DLL。领域不是单个血海玩法：CQF 管理地图池、进入与返回、共享血量、外部载体和转场生命周期；子 Mod 通过 Worker、地图生成器及转场实现具体规则和表现。`GameComponent_MapManager` 是唯一的地图管理 GComp；`CQFDomainRuntime` 是按游戏创建的普通对象，通过主库接口接收生命周期调用，partial 只在各自程序集内部拆分。
 
+所有领域默认开启地图预加载。正式玩法的 `DomainDef` 沿用 `preload=true`，测试夹具需要验证按需生成时才显式关闭。排查展开时的加载提示，依次确认独立领域地图池、地形模板和对应尺寸的对抗战场是否已准备。
+
 调用方使用 `CQFDomainRuntime.Instance.Acquire(definition, caster)` 获取或唤醒地图，再调用 `Enter(caster, targets)`。正常退出走 `RequestReturn`，崩塌走 `Collapse`，返回完成后由框架回收并休眠地图。实现字段、回调顺序、异常处理、1.6/1.7 转场差异和验证入口见 [领域系统开发参考](references/domain-system.md)。
 
 ## CQF 里最重要的三组认知

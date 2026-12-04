@@ -108,7 +108,12 @@ public sealed partial class MapComponent_Domain : MapComponent
         entering = true;
         try
         {
-            layout = new DomainLayout(this, CQFDomainRuntime.Instance.GetMapTemplate(Definition, sourceMap), true);
+            DomainMapTemplate template = CQFDomainRuntime.Instance.GetMapTemplate(Definition, sourceMap);
+#if RIMWORLD_1_7
+            panoramaBackground = IsBattlefield ? template.Background.Copy()
+                : MapComponent_CustomMapData.GetComp(map).background?.Copy() ?? new();
+#endif
+            layout = new DomainLayout(this, template, true);
             layout.RevealOwned();
             worker!.Entering();
             map.mapDrawer.WholeMapChanged(MapMeshFlagDefOf.Terrain);
@@ -374,6 +379,9 @@ public sealed partial class MapComponent_Domain : MapComponent
         Scribe_References.Look(ref anchor, "domainAnchor");
         Scribe_Collections.Look(ref participants, "participants", LookMode.Deep);
         Scribe_Deep.Look(ref layout, "layout");
+#if RIMWORLD_1_7
+        Scribe_Deep.Look(ref panoramaBackground, "domainPanoramaBackground");
+#endif
         if (!independentInstance)
         {
             Scribe_Deep.Look(ref challenger, "challenger", map, true);

@@ -183,6 +183,7 @@ public sealed partial class ProjectionChecksDriver : MonoBehaviour
         control.enabled = true;
         foreach (object? wait in Frames(5)) yield return wait;
         Check(control.Texture != null, "reenabling a projection rebuilds its GPU texture");
+        foreach (object? wait in CheckProjectionRefreshPolicy()) yield return wait;
         display.background = true;
         display.sourceRect = new CellRect(10, 10, 40, 30);
         foreach (IntVec3 cell in display.destination) host.terrainGrid.SetTerrain(cell, DefDatabase<TerrainDef>.GetNamed("QE_EtherealVoid"));
@@ -193,6 +194,7 @@ public sealed partial class ProjectionChecksDriver : MonoBehaviour
         display.allowZoom = false;
         display.matchCellSize = true;
         display.autoResolution = false;
+        display.RefreshFramesForView = (_, _, _) => 6;
         GameDataSaveLoader.SaveGame("CQF_MapProjectionChecks");
         foreach (object? wait in Frames(3)) yield return wait;
         Game previous = Current.Game;
@@ -210,6 +212,8 @@ public sealed partial class ProjectionChecksDriver : MonoBehaviour
         Check(!display.allowZoom && display.matchCellSize && display.DestinationBounds.Width == display.SourceBounds.Width
             && display.DestinationBounds.Height == display.SourceBounds.Height && !display.CanZoom && !display.autoResolution && control.autoResolution,
             "native reload preserves zoom, one-to-one sizing and independent automatic resolution settings");
+        Check(display.RefreshFramesForView == null && display.refreshFrames == 1,
+            "native reload restores the configured interval without serializing the view callback");
         Check(control.sourceRect == new CellRect(20, 12, 32, 24) && control.destination == new CellRect(46, 22, 32, 24), "native reload preserves crop and destination geometry");
         Check(Mathf.Abs(control.ViewZoom - savedViewportZoom) < 0.001f && control.ViewRect == savedViewportRect, "native reload preserves independent viewport zoom and position");
         Check(display.name == "CQF_MP_NewName".Translate(1), "native reload preserves the projection display name");

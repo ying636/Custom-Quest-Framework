@@ -20,11 +20,12 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     vec4 _TerritoryProtectionState;
 } uMaterial;
 layout(set = 2, binding = 1) uniform sampler2D _TerritoryProtection;
+#include "CQF_DomainTerritorySampling.glsl"
 void main()
 {
     float t = uMaterial._FrontState.y;
     float x = uMaterial._TerritoryProtectionState.w > 0.5
-        ? (texture(_TerritoryProtection,vWorld/uMaterial._TerritoryProtectionState.xy).b*16.0-8.0)*uMaterial._FrontShape.y
+        ? (texture(_TerritoryProtection,cqfTerritoryUv(vWorld,uMaterial._TerritoryProtectionState.xy)).b*16.0-8.0)*uMaterial._FrontShape.y
         : vWorld.x-uMaterial._FrontState.x;
     float z = vWorld.y;
     float recoil = uMaterial._FrontState.w;

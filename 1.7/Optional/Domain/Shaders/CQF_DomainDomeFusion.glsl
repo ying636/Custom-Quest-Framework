@@ -1,7 +1,14 @@
 #include "CQF_DomainContact.glsl"
+#include "CQF_DomainThreeWayOpening.glsl"
 vec4 fusedDome(vec4 color,vec2 point)
 {
     if (uMaterial._FusionState.w < 0.5) return color;
+    if (uMaterial._FusionState.w > 1.5)
+    {
+        color.a *= cqfThreeWayOpeningMask(point,uMaterial._FusionCircle.xyz,uMaterial._FusionRival.xyz,
+            uMaterial._FusionState.xyz,uMaterial._FusionRival.w,uMaterial._FusionCircle.w);
+        return color;
+    }
     float ownEdge = length(point-uMaterial._FusionCircle.xy)-uMaterial._FusionCircle.z;
     float otherEdge = length(point-uMaterial._FusionRival.xy)-uMaterial._FusionRival.z;
     float t = uMaterial._FusionState.x;

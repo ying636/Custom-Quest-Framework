@@ -111,6 +111,9 @@ public sealed partial class DomainContest : IExposable, IDisposable
 
     public void ResolveSurvivor(MapComponent_Domain first)
     {
+#if RIMWORLD_1_7
+        first.RefreshContestBackground();
+#endif
         if (Partition.IsMultilateral)
         {
             foreach (DomainOccupation timer in occupations!) timer.Advance(GenTicks.TicksGame, false);
@@ -135,6 +138,19 @@ public sealed partial class DomainContest : IExposable, IDisposable
     public void Draw(MapComponent_Domain first)
     {
         if (partition == null || !first.HasActiveDomain) return;
+#if RIMWORLD_1_7
+        first.RefreshContestBackground();
+        if (first.ActiveDomainCount > 1)
+        {
+            panorama ??= new DomainContestPanorama();
+            panorama.Draw(first, this);
+        }
+        else
+        {
+            panorama?.Dispose();
+            panorama = null;
+        }
+#endif
         if (Partition.IsMultilateral)
         {
             multiOverlay ??= new DomainMultiContestOverlay(first);
@@ -231,6 +247,8 @@ public sealed partial class DomainContest : IExposable, IDisposable
     public void Dispose()
     {
 #if RIMWORLD_1_7
+        panorama?.Dispose();
+        panorama = null;
         sourceVisuals?.Dispose();
         sourceVisuals = null;
         foreach (DomainFusionVisuals visuals in sourcePairs.Values) visuals.Dispose();
@@ -302,6 +320,7 @@ public sealed partial class DomainContest : IExposable, IDisposable
     private float recoil;
     private int settlementTick = -1;
 #if RIMWORLD_1_7
+    private DomainContestPanorama? panorama;
     private DomainFusionVisuals? sourceVisuals;
     private int sourceVisualTick = -1;
     private bool sourceVisualError;

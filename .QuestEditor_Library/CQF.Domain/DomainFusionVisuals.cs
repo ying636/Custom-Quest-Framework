@@ -8,10 +8,10 @@ public sealed class DomainFusionVisuals : IDisposable
 {
     public DomainFusionVisuals(DomainDef first, DomainDef second)
     {
+        firstDefinition = first;
+        secondDefinition = second;
         try
         {
-            if (first.surface != null) this.first = new DomainSurfaceVisuals(first.surface);
-            if (second.surface != null) this.second = new DomainSurfaceVisuals(second.surface);
             boundary = new Material(DefDatabase<ShaderDef>.GetNamed("CQF_DomainFusionBoundary").Shader) { renderQueue = 2901 };
             boundary.SetColor("_Color", first.contestColor);
             boundary.SetColor("_SecondaryColor", second.contestColor);
@@ -23,6 +23,9 @@ public sealed class DomainFusionVisuals : IDisposable
         float time, float contactAge, float opacity, float firstFraction)
     {
         if (boundary == null) throw new ObjectDisposedException(nameof(DomainFusionVisuals));
+        if (first == null && firstDefinition.surface != null) first = new DomainSurfaceVisuals(firstDefinition.surface);
+        if (second == null && secondDefinition.surface != null) second = new DomainSurfaceVisuals(secondDefinition.surface);
+        if (boundary.renderQueue != 2901) boundary.renderQueue = 2901;
         Vector4 a = new(firstCenter.x, firstCenter.z, firstRadius, 1f);
         Vector4 b = new(secondCenter.x, secondCenter.z, secondRadius, 2f);
         float bias = (0.5f - Mathf.Clamp01(firstFraction)) * Math.Min(firstRadius, secondRadius) * 3f;
@@ -54,7 +57,27 @@ public sealed class DomainFusionVisuals : IDisposable
         boundary = null;
     }
 
+    internal void DrawThreeWay(Vector3 firstCircle, Vector3 secondCircle, Vector3 thirdCircle, Color thirdColor, float time, float opacity)
+    {
+        if (boundary == null) throw new ObjectDisposedException(nameof(DomainFusionVisuals));
+        float left = Mathf.Min(firstCircle.x - firstCircle.z, Mathf.Min(secondCircle.x - secondCircle.z, thirdCircle.x - thirdCircle.z)) - 0.5f;
+        float right = Mathf.Max(firstCircle.x + firstCircle.z, Mathf.Max(secondCircle.x + secondCircle.z, thirdCircle.x + thirdCircle.z)) + 0.5f;
+        float bottom = Mathf.Min(firstCircle.y - firstCircle.z, Mathf.Min(secondCircle.y - secondCircle.z, thirdCircle.y - thirdCircle.z)) - 0.5f;
+        float top = Mathf.Max(firstCircle.y + firstCircle.z, Mathf.Max(secondCircle.y + secondCircle.z, thirdCircle.y + thirdCircle.z)) + 0.5f;
+        Vector3 center = new((left + right) * 0.5f, AltitudeLayer.LayingPawn.AltitudeFor() - 0.013f, (bottom + top) * 0.5f);
+        properties.SetVector("_SurfaceCircle", new Vector4(firstCircle.x, firstCircle.y, firstCircle.z, 0f));
+        properties.SetVector("_SurfaceRival", new Vector4(secondCircle.x, secondCircle.y, secondCircle.z, 0f));
+        properties.SetVector("_SurfaceClash", new Vector4(thirdCircle.x, thirdCircle.y, thirdCircle.z, 2f));
+        properties.SetVector("_SurfaceReveal", new Vector4(thirdColor.r, thirdColor.g, thirdColor.b, 0f));
+        properties.SetVector("_SurfaceState", new Vector4(time, 0f, opacity, 1f));
+        if (boundary.renderQueue != 2898) boundary.renderQueue = 2898;
+        GenDraw.DrawMeshNowOrLater(MeshPool.plane10,
+            Matrix4x4.TRS(center, Quaternion.identity, new Vector3(right - left, 1f, top - bottom)), boundary, false, properties);
+    }
+
     private readonly MaterialPropertyBlock properties = new();
+    private readonly DomainDef firstDefinition;
+    private readonly DomainDef secondDefinition;
     private DomainSurfaceVisuals? first;
     private DomainSurfaceVisuals? second;
     private Material? boundary;

@@ -44,8 +44,7 @@ public sealed partial class CQFDomainRuntime
 
     internal bool HasPendingCounter(DomainOpening owner)
     {
-        if (owner.Fusion?.Active == true) return false;
-        if (owner.SupportsFusion && !owner.Map.GetComponent<MapComponent_Domain>().HasActiveDomain)
+        if (owner.Fusion?.Active != true && owner.SupportsFusion && !owner.Map.GetComponent<MapComponent_Domain>().HasActiveDomain)
             foreach (DomainOpening other in activeOpenings)
             {
                 if (other == owner || !other.Active || !other.SupportsFusion || other.Map != owner.Map || other.Caster == owner.Caster || other.Fusion != null) continue;
@@ -78,14 +77,20 @@ public sealed partial class CQFDomainRuntime
         fusionCheckRequested = true;
     }
 
+    internal bool HasPreparedFusion(DomainOpening_Fusion fusion)
+        => HasTerrainTemplate(fusion.FirstDefinition) && fusion.Members.All(opening => HasTerrainTemplate(opening.Definition))
+            && (fusion.ExistingAnchor?.Domain is { } existing
+                ? HasAvailableBattlefield(existing.Battlefield, fusion.Second.Definition, fusion.Second.Caster!)
+                : HasSizedBattlefield(FusionBattlefieldSize(fusion)));
+
     internal void PrepareFusion(DomainOpening_Fusion fusion)
     {
         if (!fusion.Active) return;
         GetTerrainTemplate(fusion.FirstDefinition, fusion.Map);
-        GetTerrainTemplate(fusion.Second.Definition, fusion.Map);
+        foreach (DomainOpening opening in fusion.Members) GetTerrainTemplate(opening.Definition, fusion.Map);
         if (fusion.ExistingAnchor?.Domain is { } existing)
             PrepareBattlefield(existing.Battlefield, fusion.Second.Definition, fusion.Second.Caster!);
-        else PrepareBattlefield(fusion.FirstDefinition, fusion.Second.Definition, fusion.Map);
+        else PrepareSizedBattlefield(FusionBattlefieldSize(fusion), fusion.FirstDefinition, fusion.Map);
     }
 
     internal void EnterFusion(DomainOpening_Fusion fusion)
@@ -100,32 +105,49 @@ public sealed partial class CQFDomainRuntime
             transition?.BindContest(side.Battlefield, side);
             return;
         }
-        DomainOpening first = fusion.First;
-        DomainOpening second = fusion.Second;
-        first.ReleaseForFusion();
-        second.ReleaseForFusion();
-        if (!first.Active || !second.Active || first.Caster?.Spawned != true || second.Caster?.Spawned != true)
+        DomainOpening[] members = fusion.Members.ToArray();
+        if (members.Any(opening => !opening.Active || opening.Caster?.Spawned != true))
             throw new InvalidOperationException("[CQF] Fused domain casters could not be released on the source map.");
         Map source = fusion.Map;
-        List<Pawn> firstEntrants = first.CaptureEntrants();
-        List<Pawn> secondTargets = second.CaptureEntrants().Where(pawn => pawn != first.Caster && pawn != second.Caster
-            && (!firstEntrants.Contains(pawn) || pawn.Position.DistanceToSquared(second.Position) < pawn.Position.DistanceToSquared(first.Position))).ToList();
-        List<Pawn> firstTargets = firstEntrants.Where(pawn => pawn != first.Caster && pawn != second.Caster && !secondTargets.Contains(pawn)).ToList();
-        DomainMapTemplate template = GetMapTemplate(second.Definition, source);
+        HashSet<Pawn> casters = members.Select(opening => opening.Caster!).ToHashSet();
+        Dictionary<Pawn, DomainOpening> targets = new();
+        foreach (DomainOpening opening in members)
+        {
+            opening.ReleaseForFusion();
+            foreach (Pawn pawn in opening.CaptureEntrants())
+                if (!casters.Contains(pawn) && (!targets.TryGetValue(pawn, out DomainOpening? previous)
+                    || pawn.Position.DistanceToSquared(opening.Position) < pawn.Position.DistanceToSquared(previous.Position)))
+                    targets[pawn] = opening;
+        }
         MapComponent_Domain? primary = null;
         try
         {
-            primary = AcquireBattlefield(first.Definition, second.Definition, source).GetComponent<MapComponent_Domain>();
-            GetTerrainTemplate(first.Definition, source).Restore(primary.map);
-            primary.Enter(first.Caster, firstTargets);
-            MapComponent_Domain challenger = primary.EnterChallenger(second.Definition, second.Caster, secondTargets, template, true);
-            transition?.BindContest(primary, challenger);
+            primary = AcquireBattlefield(FusionBattlefieldSize(fusion), fusion.FirstDefinition, source).GetComponent<MapComponent_Domain>();
+            GetTerrainTemplate(fusion.FirstDefinition, source).Restore(primary.map);
+            primary.Enter(fusion.First.Caster!, targets.Where(pair => pair.Value == fusion.First).Select(pair => pair.Key));
+            foreach (DomainOpening opening in members.Skip(1))
+                primary.EnterChallenger(opening.Definition, opening.Caster!, targets.Where(pair => pair.Value == opening).Select(pair => pair.Key),
+                    GetMapTemplate(opening.Definition, source), true);
+            transition?.Bind(primary);
         }
         catch
         {
-            if (primary?.Active == true) primary.RequestReturn("fused domain entry failed");
+            if (primary != null)
+                foreach (MapComponent_Domain side in primary.Instances.Where(side => side.Active))
+                    side.RequestReturn("fused domain entry failed");
             throw;
         }
+    }
+
+    private IntVec3 FusionBattlefieldSize(DomainOpening_Fusion fusion)
+    {
+        if (!fusion.IsMultilateral) return BattlefieldSize(fusion.FirstDefinition, fusion.Second.Definition);
+        DomainOpening[] members = fusion.Members.ToArray();
+        IntVec3 origin = fusion.First.Caster!.Position;
+        return BattlefieldSize(members.Select(opening => opening.Definition).ToArray(), new IntVec3(
+            members.Max(opening => 2 * Math.Abs(opening.Caster!.Position.x - origin.x) + opening.Definition.size.x),
+            1,
+            members.Max(opening => 2 * Math.Abs(opening.Caster!.Position.z - origin.z) + opening.Definition.size.z)));
     }
 
     private void ProcessOpeningFusions()
@@ -138,14 +160,16 @@ public sealed partial class CQFDomainRuntime
         DomainOpening[] candidates = activeOpenings.Where(opening => opening != null && opening.Spawned && opening.Map != null
             && opening.SupportsFusion && opening.Active && opening.Fusion == null
             && !opening.Map.GetComponent<MapComponent_Domain>().HasActiveDomain).ToArray();
+        if (transition == null)
+            foreach (DomainOpening_Fusion fusion in activeOpenings.OfType<DomainOpening_Fusion>().Where(fusion => fusion.Active
+                && fusion.ExistingAnchor == null))
+                AddOverlappingOpenings(fusion, candidates);
         for (int firstIndex = 0; firstIndex < candidates.Length; firstIndex++)
             for (int secondIndex = firstIndex + 1; secondIndex < candidates.Length; secondIndex++)
             {
                 DomainOpening first = candidates[firstIndex];
                 DomainOpening second = candidates[secondIndex];
-                if (first.Map != second.Map || first.Caster == second.Caster) continue;
-                float radius = first.Radius + second.Radius;
-                if (first.Position.DistanceToSquared(second.Position) > radius * radius) continue;
+                if (first.Fusion != null || second.Fusion != null || !OpeningsOverlap(first, second)) continue;
                 if (transition != null)
                 {
                     if (transition.OpeningOwner != first && transition.OpeningOwner != second) continue;
@@ -154,10 +178,10 @@ public sealed partial class CQFDomainRuntime
                 }
                 openings.Remove(first);
                 openings.Remove(second);
-                DomainOpening_Fusion.Create(first, second);
+                AddOverlappingOpenings(DomainOpening_Fusion.Create(first, second), candidates);
                 return;
             }
-        foreach (DomainOpening opening in candidates)
+        foreach (DomainOpening opening in candidates.Where(opening => opening.Fusion == null))
             foreach (Map realm in game.Maps)
             {
                 if (realm.Disposed || !domainMaps.Contains(realm)) continue;
@@ -186,6 +210,29 @@ public sealed partial class CQFDomainRuntime
 #else
         fusionCheckRequested = false;
 #endif
+    }
+
+    private void AddOverlappingOpenings(DomainOpening_Fusion fusion, IReadOnlyList<DomainOpening> candidates)
+    {
+        int count = fusion.Members.Count();
+        while (count < MapComponent_Domain.MaximumDomains)
+        {
+            DomainOpening? opening = candidates.FirstOrDefault(candidate => candidate.Fusion == null
+                && fusion.Members.All(member => member.Caster != candidate.Caster)
+                && fusion.Members.Any(member => OpeningsOverlap(member, candidate)));
+            if (opening == null) return;
+            openings.Remove(opening);
+            openings.Remove(fusion);
+            fusion.AddOpening(opening);
+            count++;
+        }
+    }
+
+    private static bool OpeningsOverlap(DomainOpening first, DomainOpening second)
+    {
+        if (first.Map != second.Map || first.Caster == second.Caster) return false;
+        float radius = first.Radius + second.Radius;
+        return first.Position.DistanceToSquared(second.Position) <= radius * radius;
     }
 
     private readonly HashSet<DomainOpening> activeOpenings = new();

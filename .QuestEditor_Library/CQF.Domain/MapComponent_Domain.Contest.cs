@@ -76,6 +76,9 @@ public partial class MapComponent_Domain
         foreach (MapComponent_Domain existing in Instances.Where(existing => existing.Active)) existing.Worker!.PreparingContest();
         MapComponent_Domain side = new(map, true);
         side.Configure(definition);
+#if RIMWORLD_1_7
+        side.panoramaBackground = template.Background.Copy();
+#endif
         if (side.Worker?.SupportsContests != true)
         {
             side.Worker?.Dispose();
@@ -123,12 +126,18 @@ public partial class MapComponent_Domain
             else contest.Initialize(this);
             side.layout = new DomainLayout(side, template, false);
             contest.RefreshLayouts(this);
+            side.CenterCasterInTerritory();
             side.worker!.Entering();
             side.InstallProtection();
             side.worker.Entered(entrants);
             side.CreateAnchor();
+            foreach (MapComponent_Domain existing in Instances)
+                if (existing.Active && existing != side) existing.CenterCasterInTerritory();
             if (!extending) worker!.ContestStarted();
             side.worker.ContestStarted();
+#if RIMWORLD_1_7
+            RefreshContestBackground();
+#endif
             return side;
         }
         catch
@@ -150,6 +159,47 @@ public partial class MapComponent_Domain
         additionalDomains.Clear();
         contest?.Dispose();
         contest = null;
+    }
+
+    internal void CenterCasterInTerritory()
+    {
+        if (caster is not { Spawned: true, Dead: false } pawn || pawn.Map != map || Contest is not { } battle) return;
+        MapComponent_Domain battlefield = Battlefield;
+        long sumX = 0, sumZ = 0;
+        int cells = 0;
+        foreach (IntVec3 cell in map.AllCells)
+        {
+            if (battle.OwnerAt(battlefield, cell) != this) continue;
+            sumX += cell.x;
+            sumZ += cell.z;
+            cells++;
+        }
+        if (cells == 0)
+        {
+            Log.Warning("[CQF] No owned entry cells for " + Definition.defName + ".");
+            return;
+        }
+
+        double centerX = (double)sumX / cells, centerZ = (double)sumZ / cells;
+        IntVec3 best = IntVec3.Invalid;
+        double nearest = double.PositiveInfinity;
+        foreach (IntVec3 cell in map.AllCells)
+        {
+            double dx = cell.x - centerX, dz = cell.z - centerZ;
+            double distance = dx * dx + dz * dz;
+            if (distance >= nearest || battle.OwnerAt(battlefield, cell) != this || !cell.Standable(map)
+                || cell.GetThingList(map).Any(thing => thing is Pawn && thing != pawn)) continue;
+            best = cell;
+            nearest = distance;
+        }
+        if (!best.IsValid)
+        {
+            Log.Warning("[CQF] No available owned entry cell for " + Definition.defName + ".");
+            return;
+        }
+        if (best == pawn.Position) return;
+        pawn.Position = best;
+        pawn.Notify_Teleported();
     }
 
     private void InstallProtection()

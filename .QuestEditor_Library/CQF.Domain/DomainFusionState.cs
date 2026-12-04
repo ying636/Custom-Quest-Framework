@@ -11,6 +11,13 @@ public readonly struct DomainFusionState
         state = new Vector4(time, blend, bias, 1f);
     }
 
+    internal DomainFusionState(Vector3 own, Vector3 rival, Vector3 third, float time, float blend)
+    {
+        circle = new Vector4(own.x, own.y, own.z, blend);
+        other = new Vector4(rival.x, rival.y, rival.z, time);
+        state = new Vector4(third.x, third.y, third.z, 2f);
+    }
+
     public void Apply(MaterialPropertyBlock properties)
     {
         properties.SetVector("_FusionCircle", circle);

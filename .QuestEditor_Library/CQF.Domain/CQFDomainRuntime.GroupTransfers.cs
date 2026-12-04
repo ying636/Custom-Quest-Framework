@@ -142,6 +142,9 @@ public sealed partial class CQFDomainRuntime
                         moved.Add((entrant, entrant.Map, entrant.Position, entrant.Rotation, entrant.GetLord()));
                 result = enter(primary);
             }
+            else
+                foreach (var pair in copied)
+                    if (pair.target.Active) pair.target.CenterCasterInTerritory();
             foreach (MapComponent_Domain side in primary.Instances.Where(side => side.Active)) side.Worker!.ContestStarted();
             foreach (var pair in copied) pair.source.CommitBattlefieldTransfer();
         }

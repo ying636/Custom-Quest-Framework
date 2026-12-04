@@ -37,6 +37,7 @@ public sealed class CQFMapProjection : IExposable, IDisposable
     public RenderTexture? Texture => renderer?.Texture;
     public int RenderedFrame => renderer?.RenderedFrame ?? -1;
     public Rect TextureBounds => renderer?.RenderedBounds ?? default;
+    public Func<CQFMapProjection, Camera, Rect, int>? RefreshFramesForView { get; set; }
 
     public Vector3 ToSource(Vector3 hostPosition)
     {
@@ -62,6 +63,7 @@ public sealed class CQFMapProjection : IExposable, IDisposable
         id = id, name = name, sourceMap = sourceMap, sourceRect = sourceRect, destination = destination,
         mode = mode, background = background, enabled = enabled, resolution = resolution, refreshFrames = refreshFrames,
         allowZoom = allowZoom, matchCellSize = matchCellSize, autoResolution = autoResolution,
+        RefreshFramesForView = RefreshFramesForView,
         viewZoom = viewZoom, viewCenter = viewCenter
     };
 

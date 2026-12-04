@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ShaderDef>
+    <defName>CQF_DomainContestPanorama</defName>
+    <shaderProgram>
+      <vertexShaderFileName>CQF_DomainSurface.vert.glsl</vertexShaderFileName>
+      <fragmentShaderFileName>CQF_DomainContestPanorama.frag.glsl</fragmentShaderFileName>
+      <transparent>true</transparent>
+      <blendMode>Custom</blendMode>
+      <blendSrcFactor>SrcAlpha</blendSrcFactor>
+      <blendDstFactor>OneMinusSrcAlpha</blendDstFactor>
+      <depthTest>false</depthTest>
+      <depthWrite>false</depthWrite>
+      <cullMode>None</cullMode>
+      <renderQueue>1885</renderQueue>
+    </shaderProgram>
+  </ShaderDef>
+</Defs>

@@ -45,8 +45,15 @@ public sealed class CQFMapProjectionRenderer : IDisposable
             width = Mathf.Max(16, Mathf.RoundToInt(projection.resolution * Mathf.Min(1f, aspect)));
             height = Mathf.Max(16, Mathf.RoundToInt(projection.resolution * Mathf.Min(1f, 1f / aspect)));
         }
+        int refreshFrames = projection.refreshFrames;
+        if (projection.RefreshFramesForView is { } chooseRefreshFrames)
+        {
+            refreshFrames = focused ? 1 : chooseRefreshFrames(projection, hostCamera, screen);
+            if (refreshFrames is < 1 or > 60)
+                throw new InvalidOperationException("[CQF] Invalid map projection refresh interval: " + projection.id);
+        }
         if (texture == null || invalidated || bounds != RenderedBounds || width != texture.width || height != texture.height
-            || focused != renderedFocused || Time.frameCount - RenderedFrame >= projection.refreshFrames)
+            || focused != renderedFocused || Time.frameCount - RenderedFrame >= refreshFrames)
             Render(host, focused, bounds, width, height);
         float altitude = projection.background ? AltitudeLayer.BelowTerrain.AltitudeFor() - 0.01f : AltitudeLayer.MetaOverlays.AltitudeFor() + 0.05f;
         material!.renderQueue = projection.background ? 1890 : 3950;
