@@ -235,6 +235,7 @@ CQF 1.7 的自定义地图背景由 `MapComponent_CustomMapData.background` 管�
   - `ModExtension_CQFTerrainEdges`：挂在 `TerrainDef` 上的 CQF 地形边缘扩展。目前包含 `drawLoops`，用于决定某个地形是否启用原版机械族/太空平台那种外侧 loop 绘制。普通边缘默认按方向使用 `Flat` / `LoopLeft` / `LoopRight` / `LoopSingle` 贴图，不需要额外开关。
 - `CustomMapBackgroundEffectDef`：可扩展的背景特效 Def，描述 worker 类型、贴图、生成间隔、生命周期、尺寸、透明度、速度、旋转、最大粒子数等参数。
 - `MapDrawLayer_CQFCustomBackgroundEffects`：动态背景特效绘制层，画在背景图上方、地形下方。
+  - 普通地图刷新保留现有 worker 和粒子，只在特效 Def 列表改变时重建；`Regenerate()` 完成后清除 `Dirty`，避免建造、拆除或地形刷新让特效逐帧随机重置。
 - `BackgroundEffectWorker`：动态背景特效 worker 基类；新增效果时优先新建 worker + Def，不要把具体效果写死进 `CustomMapBackgroundData`。
 
 全景背景约定：
@@ -260,6 +261,7 @@ CQF 1.7 的自定义地图背景由 `MapComponent_CustomMapData.background` 管�
   - `QE_GlazedGlass` 是琉璃地形，`defName` 使用英文语义名，不使用拼音；贴图来自 `C:\Users\HaiLu\Downloads\玻璃\玻璃`，当前资源放在 `Textures/Terrains/GlazedGlass/`。
   - 透明地形如果要按贴图 alpha 显示，应使用透明类 shader；琉璃当前使用 `customShader=Transparent`，并使用 `edgeType=Hard` 避免 `TerrainFadeRough` 的噪声遮罩导致斑点。
   - CQF 地形边缘默认只有南侧/底边使用厚的 `Flat` 贴图，北/西/东侧使用 `LoopSingle` / `LoopLeft` / `LoopRight` 这些独立方向贴图；不要把厚底边贴图旋转过去画其他三边。有特殊需求时直接替换对应方向贴图。
+  - `ModExtension_CQFTerrainEdges.drawInnerCorners` 默认开启。琉璃使用四向独立边框，且现有 `CornerInner` 是整格 L 形贴图，因此设为 `false`，避免凹角向地板内部伸出多余横线和竖线；不改变其他地形的默认值。
   - `SectionLayer_CQFCustomTerrainEdges` 会把 `QE_Null` / `QE_EtherealVoid` 当作背景空地处理，从而让相邻的 `spaceEdgeGraphicData` 地形能显示边框。
   - loop 边缘不是背景地图全局开关，而是 `TerrainDef` 级接口。需要机械族/太空平台外沿效果时，在地形上添加：
 ```xml

@@ -51,7 +51,9 @@
         </affordances>
         <fertility>0</fertility>
         <modExtensions>
-            <li Class="QuestEditor_Library.ModExtension_CQFTerrainEdges" />
+            <li Class="QuestEditor_Library.ModExtension_CQFTerrainEdges">
+                <drawInnerCorners>false</drawInnerCorners>
+            </li>
         </modExtensions>
         <spaceEdgeGraphicData>
             <OShapeTexPath>Terrains/GlazedGlass/GlazedGlassBorderInside_OShape</OShapeTexPath>

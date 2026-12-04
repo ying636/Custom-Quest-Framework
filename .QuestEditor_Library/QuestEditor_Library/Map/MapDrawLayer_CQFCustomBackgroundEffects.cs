@@ -17,7 +17,8 @@ public class MapDrawLayer_CQFCustomBackgroundEffects : MapDrawLayer
 
     public override void Regenerate()
     {
-        this.RecacheWorkers();
+        this.EnsureWorkers();
+        this.Dirty = false;
     }
 
     public override void DrawLayer()

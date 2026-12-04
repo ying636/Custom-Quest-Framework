@@ -70,6 +70,10 @@ public class SectionLayer_CQFCustomTerrainEdges : SectionLayer
 
     private void DrawCorners(TerrainDef terrain, IntVec3 cell, EdgeDirections edges, CornerDirections corners, float altitude)
     {
+        if (!terrain.GetModExtension<ModExtension_CQFTerrainEdges>().drawInnerCorners)
+        {
+            return;
+        }
         if (corners.HasFlag(CornerDirections.NorthWest) && !edges.HasFlag(EdgeDirections.North) && !edges.HasFlag(EdgeDirections.West))
         {
             this.AddQuad(terrain, SectionLayer_TerrainEdges.EdgeType.CornerInner, cell, altitude, Rot4.East);
