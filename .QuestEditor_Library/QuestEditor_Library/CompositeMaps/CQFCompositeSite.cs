@@ -34,9 +34,8 @@ public sealed class CQFCompositeSite : MapParent
     {
         alsoRemoveWorldObject = !reenterable;
         return Map is { } entry && Find.TickManager.TicksGame - entry.generationTick > 5 &&
-            !entry.mapPawns.AnyPawnBlockingMapRemoval && !entry.AnyBuildingBlockingMapRemoval &&
-            !TransporterUtility.IncomingTransporterPreventingMapRemoval(entry) &&
-            GameComponent_MapManager.Instance?.CompositeSiteRemovalBlock(entry) == null;
+            !entry.AnyBuildingBlockingMapRemoval && !TransporterUtility.IncomingTransporterPreventingMapRemoval(entry) &&
+            RemovalBlock(entry) == null;
     }
 
     public override void Notify_MyMapAboutToBeRemoved()
@@ -49,8 +48,8 @@ public sealed class CQFCompositeSite : MapParent
     {
         if (Map is { } entry)
         {
-            if (entry.mapPawns.AnyPawnBlockingMapRemoval)
-                throw new InvalidOperationException("CQF_Composite_BranchOccupied".Translate().ToString());
+            if (RemovalBlock(entry) is { } blocked)
+                throw new InvalidOperationException(blocked.Translate().ToString());
             Current.Game.DeinitAndRemoveMap(entry, notifyPlayer: false);
             if (Destroyed) return;
         }
@@ -76,6 +75,10 @@ public sealed class CQFCompositeSite : MapParent
         siteIconPath = icon;
         expandingIconPath = expandedIcon;
     }
+
+    private static string? RemovalBlock(Map entry) =>
+        GameComponent_MapManager.Instance is { } manager ? manager.CompositeSiteRemovalBlock(entry) :
+        entry.mapPawns.AnyPawnBlockingMapRemoval ? "CQF_Composite_BranchOccupied" : null;
 
     private CQFCompositeMapDef definition = null!;
     private Quest? quest;

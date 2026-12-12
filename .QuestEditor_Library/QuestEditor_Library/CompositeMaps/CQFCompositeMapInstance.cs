@@ -34,6 +34,7 @@ public sealed class CQFCompositeMapInstance : IExposable
     public Map? EntryMap => GetMap(RootGroup.EntryRegion);
     public IEnumerable<Map> Maps => maps.Values;
     public bool UsesRegisteredMaps => definition == null;
+    internal Dictionary<string, Map>.ValueCollection RegionMaps => maps.Values;
     internal IReadOnlyList<CQFCompositeMapConnection> Edges => RootGroup.Edges;
     internal bool MinimapExpanded { get; set; } = true;
     internal CustomMapEntrance_Composite? Entrance => entrance;

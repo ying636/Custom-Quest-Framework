@@ -10,6 +10,10 @@ public static class CQFModuleLoader
     public static bool DomainLoaded => mapModuleFactory != null;
     public static IReadOnlyList<string> AvailableModules { get; private set; } = Array.Empty<string>();
 
+#if RIMWORLD_1_7
+    internal static Func<GameComponent_MapManager, ICQFSeamlessMaps>? SeamlessFactory { get; set; }
+#endif
+
     public static bool IsLoaded(string module) => loadedModules.Contains(module);
 
     public static void Load(ModContentPack framework, IReadOnlyList<ModContentPack> activeMods, IEnumerable<string>? alwaysLoadedModules = null)
@@ -214,6 +218,9 @@ public static class CQFModuleLoader
     private static readonly Dictionary<string, string> moduleEntries = new(StringComparer.Ordinal)
     {
         ["Domain"] = "QuestEditor_Library.CQFDomainModule",
-        ["MapProjections"] = "QuestEditor_Library.CQFMapProjectionsModule"
+        ["MapProjections"] = "QuestEditor_Library.CQFMapProjectionsModule",
+#if RIMWORLD_1_7
+        ["SeamlessMaps"] = "QuestEditor_Library.CQFSeamlessMapsModule"
+#endif
     };
 }

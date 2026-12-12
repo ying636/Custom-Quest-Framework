@@ -6,6 +6,8 @@ namespace QuestEditor_Library;
 
 public sealed partial class GameComponent_MapManager
 {
+    internal ICQFSeamlessMaps? Seamless { get; private set; }
+
     public override void GameComponentTick()
     {
         if (disposed || activeCompositeEdges.Count == 0) return;
@@ -57,6 +59,12 @@ public sealed partial class GameComponent_MapManager
     {
         foreach (CQFCompositeMapConnection link in instance.Edges)
         {
+            if (link.seamless)
+            {
+                Seamless ??= CQFModuleLoader.SeamlessFactory?.Invoke(this)
+                    ?? throw new InvalidOperationException("[CQF] Seamless edges require the SeamlessMaps module.");
+                Seamless.Register(instance, link);
+            }
             RegisterCompositeEdge(instance.GetMap(link.from), link.fromEdge, link.fromStart, link.length);
             if (link.twoWay)
                 RegisterCompositeEdge(instance.GetMap(link.to), link.toEdge, link.toStart, link.length);
@@ -95,6 +103,7 @@ public sealed partial class GameComponent_MapManager
 
     private void ForgetCompositeEdges(Map map)
     {
+        Seamless?.Forget(map);
         DetachCompositeEdges(map);
         if (compositeEdges.Remove(map)) map.events.ThingFactionChanged -= OnCompositeEdgeFactionChanged;
     }
@@ -112,7 +121,7 @@ public sealed partial class GameComponent_MapManager
         if (!pawn.pather.ChangedCellRecently(0) || !pawn.IsColonistPlayerControlled || crossMap.HasPawnOrder(pawn)) return;
         IntVec3 cell = pawn.Position;
         if (compositeEdgeSpawns.TryGetValue(pawn, out var spawn) && spawn.Map == map && spawn.Cell == cell) return;
-        QueueCompositeEdgeTravel(pawn, map, cell);
+        if (Seamless?.TryQueue(pawn, map, cell) != true) QueueCompositeEdgeTravel(pawn, map, cell);
     }
 
     private const int CompositeEdgeCheckInterval = 8;

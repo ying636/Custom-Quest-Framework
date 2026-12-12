@@ -2,6 +2,8 @@ using System.Text.Json;
 using HarmonyLib;
 using QuestEditor_Library;
 using RimWorld;
+using RimWorld.Planet;
+using RimWorld.QuestGen;
 using UnityEngine;
 using Verse;
 using Verse.ProfilerUI;
@@ -48,8 +50,51 @@ public sealed partial class PerformanceChecksDriver
         {
             Check(ProfilerInstrumentation.IsSupported && ProfilerInstrumentation.IsEnabled && FrameProfiler.AllocationTrackingSupported,
                 "native profiler and allocation tracking are available");
-            foreach (string scenario in new[] { "MapEmpty", "Map100Schedules", "100IdleTraps", "100PollingTraps", "100TriggeredTraps", "MainMapAnimals", "SubmapAnimals", "NonMixedCellBiome", "OverriddenBiomeList" })
+            CQFCompositeSite? site = null;
+            Quest? siteQuest = null;
+            var status = AccessTools.Method(typeof(GameComponent_MapManager), "GetCompositeMapStatus")
+                .CreateDelegate<Func<Map, (bool HasColonists, bool KeptAwake)>>(GameComponent_MapManager.Instance!);
+            foreach (string scenario in new[] { "MapEmpty", "Map100Schedules", "100IdleTraps", "100PollingTraps", "100TriggeredTraps", "MainMapAnimals", "SubmapAnimals", "NonMixedCellBiome", "OverriddenBiomeList",
+                "CompositeSiteEmpty", "CompositeStatus", "CompositeSiteDense", "CompositeStatusDense", "CompositeSiteOccupied",
+                "MapFirstTickDense", "MapSpawnUntagged", "MapSpawnTagged" })
             {
+                if (scenario == "CompositeSiteEmpty")
+                {
+                    Check(TileFinder.TryFindNewSiteTile(out PlanetTile tile, map.Tile, allowCaravans: false), "site benchmark tile found");
+                    Slate slate = new();
+                    slate.Set("targetTile", tile);
+                    siteQuest = QuestUtility.GenerateQuestAndMakeAvailable(DefDatabase<QuestScriptDef>.GetNamed("CQF_TestCompositeSiteQuest"), slate);
+                    yield return null;
+                    site = (CQFCompositeSite)Find.WorldObjects.WorldObjectAt(tile, CQFCompositeMapDefs.CQF_CompositeSite);
+                    var instance = (CQFCompositeMapInstance)AccessTools.Method(typeof(GameComponent_MapManager), "GenerateCompositeSiteMap")
+                        .Invoke(GameComponent_MapManager.Instance, new object[] { site })!;
+                    Map east = instance.GetMap("East")!;
+                    CameraJumper.TryJump(east.Center, east, CameraJumper.MovementMode.Cut);
+                    site.Map.generationTick = Find.TickManager.TicksGame - 10;
+                    Check(site.ShouldRemoveMapNow(out _), "empty composite site can be removed before sampling");
+                }
+                if (scenario == "CompositeSiteOccupied")
+                {
+                    GameComponent_MapManager manager = GameComponent_MapManager.Instance!;
+                    Map east = manager.Activate(manager.GetCompositeMap(site!.Map)!.GetMap("East")!);
+                    Pawn pawn = map.mapPawns.FreeColonistsSpawned.First();
+                    pawn.DeSpawn();
+                    GenSpawn.Spawn(pawn, new IntVec3(6, 0, 6), east);
+                }
+                if (scenario == "CompositeSiteDense")
+                {
+                    Map entry = site!.Map;
+                    int count = 0;
+                    foreach (IntVec3 cell in entry.AllCells)
+                    {
+                        if (cell.GetThingList(entry).Count != 0) continue;
+                        GenSpawn.Spawn(ThingMaker.MakeThing(ThingDefOf.Steel), cell, entry);
+                        if (++count == 400) break;
+                    }
+                    Check(count == 400, "dense composite entry has 400 additional steel stacks");
+                }
+                Map? statusMap = scenario is "CompositeStatus" or "CompositeStatusDense" ? site!.Map : null;
+                int removable = 0, idle = 0;
                 WildAnimalSpawner? spawner = scenario switch
                 {
                     "MainMapAnimals" => map.wildAnimalSpawner,
@@ -63,6 +108,15 @@ public sealed partial class PerformanceChecksDriver
                 int fullEcosystems = 0, matchingBiomes = 0;
                 bool expectedFull = spawner != null && ecosystemFull(spawner);
                 data.pawnSpawnDatas_Tick.Clear();
+                var firstTick = scenario == "MapFirstTickDense" ? site!.Map.GetComponent<MapComponent_CustomMapData>() : null;
+                PerformanceSpawnData? spawn = null;
+                string oldTag = data.questTag;
+                if (scenario is "MapSpawnUntagged" or "MapSpawnTagged")
+                {
+                    data.questTag = scenario == "MapSpawnTagged" ? "Quest" + siteQuest!.id : "";
+                    spawn = new PerformanceSpawnData { timeToSpawn = 0, count = new IntRange(1, 1) };
+                    data.pawnSpawnDatas_Tick.Add(new PawnDataWithPosAndTime { data = spawn, position = map.Center });
+                }
                 if (scenario == "Map100Schedules")
                     for (int i = 0; i < 100; i++) data.pawnSpawnDatas_Tick.Add(new PawnDataWithPosAndTime
                     { data = new PawnSpawnData { timeToSpawn = int.MaxValue }, position = new IntVec3(16, 0, 16) });
@@ -81,10 +135,36 @@ public sealed partial class PerformanceChecksDriver
                 for (int frame = 0; frame < 150; frame++)
                 {
                     if (frame == 30) session.ClearFrames();
+                    if (site != null && GameComponent_MapManager.Instance!.IsHibernating(
+                        GameComponent_MapManager.Instance.GetCompositeMap(site.Map)!.GetMap("East")))
+                        throw new InvalidOperationException("The viewed region must remain active during the benchmark.");
                     long before = GC.GetAllocatedBytesForCurrentThread();
                     using (FrameProfiler.Scope(label))
                     {
-                        if (spawner != null)
+                        if (firstTick != null)
+                        {
+                            for (int i = 0; i < 1000; i++)
+                            {
+                                firstTick.init = false;
+                                firstTick.Submaps.Clear();
+                                firstTick.MapComponentTick();
+                            }
+                        }
+                        else if (spawn != null)
+                        {
+                            for (int i = 0; i < 1000; i++) data.MapComponentTick();
+                        }
+                        else if (statusMap != null)
+                        {
+                            for (int i = 0; i < 1000; i++)
+                                if (status(statusMap) == (false, false)) idle++;
+                        }
+                        else if (site != null)
+                        {
+                            for (int i = 0; i < 1000; i++)
+                                if (site.ShouldRemoveMapNow(out _)) removable++;
+                        }
+                        else if (spawner != null)
                         {
                             for (int i = 0; i < 1000; i++)
                                 if (ecosystemFull(spawner)) fullEcosystems++;
@@ -109,6 +189,29 @@ public sealed partial class PerformanceChecksDriver
                     yield return null;
                 }
                 session.SetPaused(true);
+                data.questTag = oldTag;
+                if (firstTick != null)
+                    Check(firstTick.init && firstTick.Submaps.Single() == GameComponent_MapManager.Instance!.GetCompositeMap(site!.Map)!.GetMap("East")!.Parent,
+                        "first tick registers exactly the east submap among 400 steel stacks");
+                else if (spawn != null)
+                {
+                    Check(spawn.Calls == 150000 && spawn.LastQuest == (scenario == "MapSpawnTagged" ? siteQuest : null),
+                        "scheduled spawn resolves the expected quest: " + scenario);
+                    if (scenario == "MapSpawnTagged")
+                    {
+                        foreach (string tag in new[] { "Quest0" + siteQuest!.id, "Quest" + siteQuest.id + " ", "quest" + siteQuest.id })
+                        {
+                            data.questTag = tag;
+                            data.MapComponentTick();
+                            Check(spawn.LastQuest == null, "noncanonical tag stays unmatched: " + tag);
+                        }
+                        data.questTag = oldTag;
+                    }
+                }
+                else if (statusMap != null)
+                    Check(idle == 150000, "empty region stays idle: " + scenario);
+                else if (site != null)
+                    Check(removable == (scenario == "CompositeSiteOccupied" ? 0 : 150000), "site removal stays consistent: " + scenario);
                 if (spawner != null)
                     Check(fullEcosystems == (expectedFull ? 150000 : 0), "animal capacity stays consistent across samples: " + scenario);
                 if (profileBiome || profileBiomeList)

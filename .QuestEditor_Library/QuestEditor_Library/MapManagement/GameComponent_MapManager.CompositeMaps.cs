@@ -48,16 +48,44 @@ public sealed partial class GameComponent_MapManager
 
     internal string? CompositeSiteRemovalBlock(Map entry)
     {
-        if (GetCompositeMap(entry) is not { } instance) return null;
-        return CompositeRemovalBlock(GetCompositeBranchMaps(instance, instance.Groups), protectSitePawns: true);
+        if (GetCompositeMap(entry) is not { } instance)
+            return entry.mapPawns.AnyPawnBlockingMapRemoval ? "CQF_Composite_BranchOccupied" : null;
+        var maps = instance.RegionMaps;
+        foreach (Map map in maps)
+            if (!map.Disposed && CompositeRegionRemovalBlock(map, protectSitePawns: true) is { } blocked)
+                return blocked;
+
+        var pockets = Find.World.pocketMaps;
+        foreach (PocketMapParent parent in pockets)
+        {
+            if (parent.sourceMap is not { Disposed: false } source || instance.GetGroup(source) == null) continue;
+            bool internalReturn = false;
+            foreach (Map map in maps)
+                if (!map.Disposed && map.Parent == parent)
+                {
+                    internalReturn = true;
+                    break;
+                }
+            if (!internalReturn) return "CQF_Composite_BranchHasReturn";
+        }
+        if (HasHibernatingMaps)
+            foreach (Map map in maps)
+                if (!map.Disposed && IsHibernating(map)) Activate(map);
+        foreach (Map map in maps)
+        {
+            if (map.Disposed) continue;
+            if (map.Parent is PocketMapParent parent && parent.sourceMap == entry && pockets.Contains(parent)) continue;
+            if (map.mapPawns.AnyPawnBlockingMapRemoval) return "CQF_Composite_BranchOccupied";
+        }
+        return null;
     }
 
     internal void RemoveCompositeSiteRegions(Map entry)
     {
         if (GetCompositeMap(entry) is not { } instance) return;
-        List<Map> regions = GetCompositeBranchMaps(instance, instance.Groups);
-        if (CompositeRemovalBlock(regions, protectSitePawns: true) is { } blocked)
+        if (CompositeSiteRemovalBlock(entry) is { } blocked)
             throw new InvalidOperationException(blocked.Translate().ToString());
+        List<Map> regions = GetCompositeBranchMaps(instance, instance.Groups);
         regions.Remove(entry);
         RemoveCompositeBranchMaps(regions);
         if (GetCompositeMap(entry) == instance) ForgetRegisteredCompositeRegion(entry);
@@ -255,28 +283,35 @@ public sealed partial class GameComponent_MapManager
             return false;
         }
 
+        bool follow = game.CurrentMap == pawn.Map && Find.Selector.IsSelected(pawn);
+        TransferCompositePawn(pawn, target, arrival, pawn.Rotation);
+        if (follow) CameraJumper.TryJumpAndSelect(new GlobalTargetInfo(pawn), CameraJumper.MovementMode.Cut);
+        return true;
+    }
+
+    internal void TransferCompositePawn(Pawn pawn, Map target, IntVec3 arrival, Rot4 facing)
+    {
         Map source = pawn.Map;
         List<Pawn>? pursuers = crossMap.FindPursuers(pawn, source);
         IntVec3 sourceCell = pawn.Position;
         Rot4 rotation = pawn.Rotation;
         bool drafted = pawn.Drafted;
-        bool follow = game.CurrentMap == source && Find.Selector.IsSelected(pawn);
         pawn.DeSpawn();
         try
         {
-            GenSpawn.Spawn(pawn, arrival, target, rotation);
+            GenSpawn.Spawn(pawn, arrival, target, facing);
+            if (pawn.Map != target) throw new InvalidOperationException("Missing pawn at composite destination.");
         }
         catch (Exception error)
         {
             if (!pawn.Spawned) GenSpawn.Spawn(pawn, sourceCell, source, rotation);
+            if (pawn.drafter != null) pawn.drafter.Drafted = drafted;
             throw new InvalidOperationException("[CQF] Composite map transfer failed for " + pawn.GetUniqueLoadID(), error);
         }
 
         if (pawn.drafter != null) pawn.drafter.Drafted = drafted;
         Current.Game.GetComponent<GameComponent_MetaLord>().Manager.GetForPawn(pawn)?.PawnArrivedNewLevel(pawn, target);
         crossMap.Pursue(pursuers, pawn, source, target, sourceCell);
-        if (follow) CameraJumper.TryJumpAndSelect(new GlobalTargetInfo(pawn), CameraJumper.MovementMode.Cut);
-        return true;
     }
 
     private void ProcessCompositeTransfers()
@@ -351,17 +386,20 @@ public sealed partial class GameComponent_MapManager
         (map != game.CurrentMap || !WorldRendererUtility.DrawingMap) && !HasCompositeColonists(map) &&
         GetCompositeMap(map)?.KeepsSourceActive(map) != true;
 
-    private static bool HasCompositeColonists(Map map)
+    private static bool HasCompositeColonists(Map map, bool protectSitePawns = false)
     {
         IReadOnlyList<Pawn> spawned = map.mapPawns.AllPawnsSpawned;
         for (int i = 0; i < spawned.Count; i++)
-            if (IsCompositeColonist(spawned[i])) return true;
+            if (IsProtected(spawned[i])) return true;
         foreach (Pawn pawn in map.mapPawns.AllPawnsUnspawned)
-            if (IsCompositeColonist(pawn)) return true;
-        foreach (Thing thing in map.spawnedThings)
+            if (IsProtected(pawn)) return true;
+        foreach (Thing thing in map.listerThings.ThingsInGroup(ThingRequestGroup.Pawn))
             if (thing is Pawn { carryTracker.CarriedThing: Pawn carried } && IsCompositeColonist(carried))
                 return true;
         return false;
+
+        bool IsProtected(Pawn pawn) => IsCompositeColonist(pawn) || (protectSitePawns && !pawn.Dead &&
+            (pawn.Faction == Faction.OfPlayer || pawn.HostFaction == Faction.OfPlayer));
     }
 
     private static bool CanLandAtEdge(Map map, IntVec3 cell) => ValidArrival(map, cell) &&

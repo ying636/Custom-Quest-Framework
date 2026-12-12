@@ -92,22 +92,35 @@ public sealed partial class GameComponent_MapManager
         return maps;
     }
 
-    private string? CompositeRemovalBlock(List<Map> maps, bool protectSitePawns = false)
+    private string? CompositeRegionRemovalBlock(Map map, bool protectSitePawns)
     {
-        HashSet<MapParent> parents = new(maps.Select(map => map.Parent));
+        if (HasCompositeColonists(map, protectSitePawns) ||
+            (!protectSitePawns && !IsHibernating(map) && map.mapPawns.AnyPawnBlockingMapRemoval))
+            return "CQF_Composite_BranchOccupied";
+        if (map.Parent is MapParent_Custom parent &&
+            (parent.entrance?.thereIsPawnIsEntering == true || parent.exit?.thereIsPawnIsEntering == true))
+            return "CQF_Composite_BranchInUse";
+        return null;
+    }
+
+    private string? CompositeRemovalBlock(List<Map> maps)
+    {
         foreach (Map map in maps)
+            if (!map.Disposed && CompositeRegionRemovalBlock(map, protectSitePawns: false) is { } blocked)
+                return blocked;
+        HashSet<MapParent>? parents = null;
+        foreach (PocketMapParent parent in Find.World.pocketMaps)
         {
-            if (HasCompositeColonists(map) || (!IsHibernating(map) && map.mapPawns.AnyPawnBlockingMapRemoval))
-                return "CQF_Composite_BranchOccupied";
-            if (protectSitePawns && map.mapPawns.AllPawns.Any(pawn => !pawn.Dead &&
-                (pawn.Faction == Faction.OfPlayer || pawn.HostFaction == Faction.OfPlayer)))
-                return "CQF_Composite_BranchOccupied";
-            if (map.Parent is MapParent_Custom parent &&
-                (parent.entrance?.thereIsPawnIsEntering == true || parent.exit?.thereIsPawnIsEntering == true))
-                return "CQF_Composite_BranchInUse";
+            if (parent.sourceMap is not { Disposed: false } source || !maps.Contains(source)) continue;
+            if (parents == null)
+            {
+                parents = new();
+                foreach (Map map in maps)
+                    if (!map.Disposed) parents.Add(map.Parent);
+            }
+            if (!parents.Contains(parent)) return "CQF_Composite_BranchHasReturn";
         }
-        return Find.World.pocketMaps.Any(parent => maps.Contains(parent.sourceMap) && !parents.Contains(parent))
-            ? "CQF_Composite_BranchHasReturn" : null;
+        return null;
     }
 
     private void RemoveCompositeBranchMaps(List<Map> maps)

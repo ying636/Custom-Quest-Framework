@@ -47,7 +47,9 @@ public sealed class CQFCompositeMapDef : Def
             }
             if (edges.Contains(link))
             {
-                if (link.length < 1 || link.fromStart < 0 || link.toStart < 0 ||
+                if (link.seamless && CQFModuleLoader.SeamlessFactory == null)
+                    yield return defName + ": seamless edges require RequiresCQFModule=SeamlessMaps.";
+                if ((link.seamless && link.seamlessInset < 0) || link.length < 1 || link.fromStart < 0 || link.toStart < 0 ||
                     link.length > EdgeSize(from.map.size, link.fromEdge) - link.fromStart ||
                     link.length > EdgeSize(to.map.size, link.toEdge) - link.toStart ||
                     ((int)link.fromEdge + 2) % 4 != (int)link.toEdge)
@@ -67,6 +69,7 @@ public sealed class CQFCompositeMapDef : Def
             }
             else
             {
+                if (link.seamless) yield return defName + ": seamless is valid only on edges.";
                 if (!InBounds(link.fromCell, from.map.size) || !InBounds(link.toCell, to.map.size))
                     yield return defName + ": portal cell out of bounds for " + link.from + " / " + link.to;
                 if (!portalCells.Add((link.from, link.fromCell)))

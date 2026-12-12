@@ -12,6 +12,8 @@ public sealed class CQFCompositeMapConnection
     public string from = "";
     public string to = "";
     public bool twoWay = true;
+    public bool seamless;
+    public int seamlessInset = 1;
     public CQFCompositeMapEdge fromEdge;
     public CQFCompositeMapEdge toEdge;
     public int fromStart;

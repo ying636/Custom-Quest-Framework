@@ -88,6 +88,10 @@ public sealed partial class GameComponent_MapManager : GameComponent
         List<Exception>? errors = null;
         try { CQFModuleLoader.BeforeMapsDisposed(game); }
         catch (Exception error) { (errors ??= new()).Add(error); }
+#if RIMWORLD_1_7
+        Seamless?.Dispose();
+        Seamless = null;
+#endif
         disposed = true;
         try { Module?.Dispose(); }
         catch (Exception error) { (errors ??= new()).Add(error); }

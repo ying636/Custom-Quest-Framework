@@ -68,7 +68,7 @@ $taskFixtureProject = if($CompositeSite) { Join-Path $PSScriptRoot '../Composite
 $taskFixtureFolder = if($taskFeatureEnabled -or $DomainPerformance -or $ContentChecks -or $BloodSeaSurface) { 'Checks' } else { 'Assemblies' }
 & $Dotnet build $taskFixtureProject -c Release -v quiet "-p:RimWorldDir=$taskGame" "-p:HarmonyPath=$taskGame/Mods/Workshop-2009463077/1.7/Assemblies/0Harmony.dll" "-p:CoreAssembly=$taskCandidate/1.7/Assemblies/net10.0/QuestEditor_Library.dll" "-p:CQFCoreAssembly=$taskCandidate/1.7/Assemblies/net10.0/QuestEditor_Library.dll" "-p:CQFEditorAssembly=$taskCandidate/1.7/Optional/Editor/CQF.Editor.dll" "-p:ProjectionAssembly=$taskProjection/CQF.MapProjections.dll" "-p:DomainAssembly=$taskDomain/CQF.Domain.dll" "-p:OutputPath=$taskFixture/$taskFixtureFolder/" *> (Join-Path $taskOutput 'build-fixture.log')
 if ($LASTEXITCODE -ne 0) { throw ('Fixture compilation failed: ' + $taskOutput) }
-if ($CompositeSite) {
+if ($CompositeSite -or $CorePerformance) {
     New-Item -ItemType Directory -Path (Join-Path $taskFixture 'Defs') -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../CompositeSiteRuntime/Site.xml') -Destination (Join-Path $taskFixture 'Defs/Site.xml')
 }

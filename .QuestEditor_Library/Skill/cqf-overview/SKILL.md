@@ -26,6 +26,8 @@ description: "Explains CQF systems, responsibilities, extension entry points, an
 
 如果任务明确是“做 CQF 地图 / 子地图 / 区域拼装 / 地图入口出口 / 地图流程设计”，优先继续调用 `cqf-map-dev`。
 
+1.7 的复合地图无缝通行由 `CQF.SeamlessMaps.dll` 按需加载，声明 `RequiresCQFModule="SeamlessMaps"`。接入方法见[复合地图](../cqf-map-dev/references/composite-maps.md)。排查 Tick、GUI、绘制和输入开销时参考[高频入口清单](references/high-frequency-patches.md)。
+
 1.7 的地图投影由按需加载的 `CQF.MapProjections.dll` 提供，子 Mod 使用 `RequiresCQFModule="MapProjections"` 启用；支持整图/局部、纯显示/可控制和背景/覆盖绘制。没有请求时不加载投影程序集、组件、开发者入口或补丁。打包、组合模块、动作、休眠和存读档约定见 [地图投影](../cqf-map-dev/references/map-projections.md)。
 
 涉及领域系统、`DomainDef`、`DomainWorker`、共享血量、外部载体或领域转场时，读取 [领域系统开发参考](references/domain-system.md)。制作换皮领域、通用平面或展开/转场时，读取 [领域视觉](references/domain-visuals.md)。`DomainDef.surface` 是可复用的领域特征材质，与 `visuals` 展开动画分开；寂屋邪祭保留原有展开表现，血海通用平面复用血海地形算法。通用地图休眠由 `GameComponent_MapManager` 管理，领域模块通过普通运行对象接入同一个 GComp；一般自定义地图的内容制作仍使用 `cqf-map-dev`。

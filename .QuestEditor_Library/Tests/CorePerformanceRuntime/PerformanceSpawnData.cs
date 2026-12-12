@@ -11,6 +11,7 @@ public sealed class PerformanceSpawnData : PawnSpawnData
     {
         Calls++;
         LastMap = map;
+        LastQuest = quest;
         LastPosition = position;
         Callback?.Invoke();
         return null!;
@@ -18,6 +19,7 @@ public sealed class PerformanceSpawnData : PawnSpawnData
 
     public int Calls;
     public Map? LastMap;
+    public Quest? LastQuest;
     public IntVec3 LastPosition;
     public Action? Callback;
 }

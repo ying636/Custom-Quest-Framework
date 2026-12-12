@@ -176,10 +176,27 @@ public sealed class CompositeSiteChecks : MonoBehaviour
         foreach (Pawn pawn in colonists) pawn.DeSpawn();
         Pawn animal = PawnGenerator.GeneratePawn(DefDatabase<PawnKindDef>.GetNamed("Muffalo"), Faction.OfPlayer);
         GenSpawn.Spawn(animal, new IntVec3(6, 0, 6), east);
+        CameraJumper.TryJump(entry.Center, entry, CameraJumper.MovementMode.Cut);
+        Check(animal.carryTracker.innerContainer.TryAdd(colonists[0]), "carrier takes the unspawned colonist");
+        manager.Hibernate(east);
+        manager.GameComponentUpdate();
+        Check(!manager.IsHibernating(east), "a carried colonist keeps the region active");
+        Check(animal.carryTracker.innerContainer.Remove(colonists[0]), "carrier releases the colonist");
         Check(!site.ShouldRemoveMapNow(out _), "a caravan animal also protects the entire site");
+        manager.Hibernate(east);
+        manager.GameComponentUpdate();
+        Check(manager.IsHibernating(east) && !site.ShouldRemoveMapNow(out _) && manager.IsHibernating(east),
+            "a caravan animal protects its sleeping region without waking it");
+        manager.Activate(east);
         animal.DeSpawn();
         colonists.Add(animal);
         Caravan departing = CaravanMaker.MakeCaravan(colonists, Faction.OfPlayer, site.Tile, true);
+        CQFCompositeMapInstance external = manager.GenerateCompositeMap(site.Definition, entry, new IntVec3(10, 0, 10));
+        Check(!site.ShouldRemoveMapNow(out _), "an external return path keeps the empty site loaded");
+        manager.DestroyCompositeMap(external);
+        manager.Hibernate(east);
+        manager.GameComponentUpdate();
+        Check(manager.IsHibernating(east) && east.Parent.Map == null, "empty east region sleeps outside the active map list");
         Check(site.ShouldRemoveMapNow(out bool removeSite) && !removeSite, "empty reenterable site can reclaim both maps");
         site.CheckRemoveMapNow();
         Check(site.Spawned && !site.HasMap && entry.Disposed && east.Disposed && manager.CompositeMaps.All(group => group.Source != entry) &&

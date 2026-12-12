@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <JobDef>
+    <defName>CQF_SeamlessCross</defName>
+    <driverClass>QuestEditor_Library.JobDriver_CQFSeamlessCross</driverClass>
+    <reportString>Traveling to another map.</reportString>
+    <casualInterruptible>true</casualInterruptible>
+    <playerInterruptible>true</playerInterruptible>
+    <neverShowWeapon>true</neverShowWeapon>
+  </JobDef>
+</Defs>

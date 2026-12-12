@@ -143,11 +143,14 @@ namespace QuestEditor_Library
         }
         public bool TryGetLord(string name, out Lord lord)
         {
-            LordWithName l = null;
-            bool result = !name.NullOrEmpty() && this.Lords.Find(l2 => l2.name == name) != null;
-            l = this.Lords.Find(l2 => l2.name == name);
-            lord = l?.lord;
-            return result;
+            foreach (LordWithName entry in this.Lords)
+            {
+                if (entry.name != name) continue;
+                lord = entry.lord;
+                return !name.NullOrEmpty();
+            }
+            lord = null;
+            return false;
         }
         public override void MapComponentTick()
         {
@@ -155,39 +158,24 @@ namespace QuestEditor_Library
             if (!this.init)
             {
                 this.init = true;
-                this.map?.spawnedThings?.ToList().ListFullCopy().ForEach(t =>
-                {
-                    if (t is CustomMapEntrance entrance && entrance.CustomMap?.Parent is MapParent_Custom parent)
-                    {
-                        this.AddSubMap(parent);
-                    }
-                });
+#if RIMWORLD_1_7
+                if (this.map?.listerThings != null)
+                    foreach (Thing thing in this.map.listerThings.ThingsInGroup(ThingRequestGroup.MapPortal))
+#else
+                if (this.map?.spawnedThings != null)
+                    foreach (Thing thing in this.map.spawnedThings)
+#endif
+                        if (thing is CustomMapEntrance entrance && entrance.CustomMap?.Parent is MapParent_Custom parent)
+                            this.AddSubMap(parent);
                 this.RebuildEventAreaPawnCache();
             }
-            if (this.pawnSpawnDatas_Tick != null)
+            if (this.pawnSpawnDatas_Tick is { Count: > 0 })
             {
                 foreach (PawnDataWithPosAndTime data in this.pawnSpawnDatas_Tick)
-                {
-                    data.time++;
-                    if (data.time > data.data.timeToSpawn)
-                    {
-                        data.time = 0;
-                        int count = data.data.count.RandomInRange;
-                        for (int i = 0; i < count; i++)
-                        {
-                            if (this.TryGetLord(data.data.lordDataName, out Lord lord))
-                            {
-                                data.data.Spawn(data.position, this.map, QuestTag, Find.QuestManager.QuestsListForReading.Find(q => "Quest" + q.id == this.QuestTag), lord);
-                            }
-                            else
-                            {
-                                data.data.Spawn(data.position, this.map, QuestTag, Find.QuestManager.QuestsListForReading.Find(q => "Quest" + q.id == this.QuestTag),null,false);
-                            }
-                        }
-                    }
-                }
+                    if (++data.time > data.data.timeToSpawn)
+                        this.SpawnScheduledPawns(data);
             }
-            if (Find.TickManager.TicksGame % 60 == 0)
+            if (this.eventAreas is { Count: > 0 } && Find.TickManager.TicksGame % 60 == 0)
             {
                 this.CheckEventAreas();
             }
@@ -260,14 +248,9 @@ namespace QuestEditor_Library
                 {
                     if (data is PawnSpawnData pawnData && pawnData.spawnType == SpawnType.BuildingDamaged)
                     {
-                        if (this.TryGetLord(pawnData.lordDataName, out Lord lord))
-                        {
-                            data.Spawn(building.Position, building.Map, this.QuestTag, Find.QuestManager.QuestsListForReading.Find(q => "Quest" + q.id == this.QuestTag), lord);
-                        }
-                        else
-                        {
-                            data.Spawn(building.Position, building.Map, this.QuestTag, Find.QuestManager.QuestsListForReading.Find(q => "Quest" + q.id == this.QuestTag));
-                        }
+                        bool foundLord = this.TryGetLord(pawnData.lordDataName, out Lord lord);
+                        string tag = this.QuestTag;
+                        data.Spawn(building.Position, building.Map, tag, GetSpawnQuest(tag), foundLord ? lord : null);
                     }
                 }
             }
@@ -345,12 +328,34 @@ namespace QuestEditor_Library
             if (thing is Pawn pawn) Notify_PawnDespawned(pawn);
         }
 #endif
+        private void SpawnScheduledPawns(PawnDataWithPosAndTime schedule)
+        {
+            schedule.time = 0;
+            int count = schedule.data.count.RandomInRange;
+            for (int i = 0; i < count; i++)
+            {
+                bool foundLord = this.TryGetLord(schedule.data.lordDataName, out Lord lord);
+                string tag = this.QuestTag;
+                schedule.data.Spawn(schedule.position, this.map, tag, GetSpawnQuest(tag), foundLord ? lord : null, foundLord);
+            }
+        }
+        private static Quest? GetSpawnQuest(string? tag)
+        {
+            if (tag == null || !tag.StartsWith("Quest", StringComparison.Ordinal)) return null;
+#if RIMWORLD_1_7
+            ReadOnlySpan<char> suffix = tag.AsSpan(5);
+            if (!int.TryParse(suffix, out int id)) return null;
+            Span<char> canonical = stackalloc char[16];
+            if (!id.TryFormat(canonical, out int length) || !suffix.SequenceEqual(canonical[..length])) return null;
+            foreach (Quest quest in Find.QuestManager.QuestsListForReading)
+                if (quest.id == id) return quest;
+            return null;
+#else
+            return Find.QuestManager.QuestsListForReading.Find(q => "Quest" + q.id == tag);
+#endif
+        }
         private void CheckEventAreas()
         {
-            if (!this.EventAreas.Any())
-            {
-                return;
-            }
             Quest quest = GameTools.GetQuestFromMap(this.map);
             this.eventAreaCheckBuffer.Clear();
             this.eventAreaCheckBuffer.AddRange(this.EventAreas);

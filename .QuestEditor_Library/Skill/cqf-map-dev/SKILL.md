@@ -442,7 +442,7 @@ AI 设计地图时，先明确：
 
 ### 复合地图
 
-按定义生成多张相连地图，配置右上角小地图、边缘通行和出入口，见 [复合地图](references/composite-maps.md)。
+1.7 无缝跨图在子 Mod 声明 `RequiresCQFModule="SeamlessMaps"` 后按边启用，普通边默认关闭。按定义生成多张相连地图，配置右上角小地图、边缘通行和出入口，见 [复合地图](references/composite-maps.md)。
 
 ### 独立地图休眠
 
