@@ -18,8 +18,12 @@ namespace QuestEditor_Library
         {
 #if RIMWORLD_1_7
             foreach (Map level in GetAllParentMaps(map))
+            {
                 if (level.Parent is CQFCompositeMapParent { organizationScope: >= 0 } parent)
                     return parent.organizationScope;
+                if (level.Parent is CQFCompositeSite site)
+                    return site.ID;
+            }
 #endif
             return -1;
         }

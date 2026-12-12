@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Defs>
+  <WorldObjectDef ParentName="StaticWorldObjectBase">
+    <defName>CQF_CompositeSite</defName>
+    <label>CQF_CompositeSite</label>
+    <worldObjectClass>QuestEditor_Library.CQFCompositeSite</worldObjectClass>
+    <mapGenerator>QE_CustomMap_Editor_Generator</mapGenerator>
+    <texture>World/WorldObjects/Sites/GenericSite</texture>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconTexture>World/WorldObjects/Expanding/Sites/AncientMechanitorComplex</expandingIconTexture>
+    <expandingIconPriority>70</expandingIconPriority>
+    <canBePlayerHome>false</canBePlayerHome>
+    <comps>
+      <li Class="WorldObjectCompProperties_FormCaravan" />
+    </comps>
+  </WorldObjectDef>
   <WorldObjectDef>
     <defName>CQF_CompositeMapRegion</defName>
     <label>composite map region</label>

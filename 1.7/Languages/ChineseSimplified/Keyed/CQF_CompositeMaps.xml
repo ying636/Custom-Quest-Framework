@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <CQF_CompositeMap>复合地图</CQF_CompositeMap>
+  <QuestNode_GenerateCompositeSite>复合地图</QuestNode_GenerateCompositeSite>
   <CQF_Composite_DestinationUnavailable>目的地地图不可用。</CQF_Composite_DestinationUnavailable>
   <CQF_Composite_ArrivalBlocked>目的地的到达点被堵住了。</CQF_Composite_ArrivalBlocked>
   <CQF_Composite_FullMap>展开全地图</CQF_Composite_FullMap>

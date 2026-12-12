@@ -5,6 +5,7 @@
     [switch]$NoOdyssey,
     [switch]$Profile,
     [switch]$CorePerformance,
+    [switch]$CompositeSite,
     [switch]$DomainPerformance,
     [switch]$DomainGameplay,
     [switch]$BloodSeaSurface,
@@ -38,6 +39,7 @@ if ($BloodSeaSurface -and ($Modules -ne 'Domain' -or $DomainPerformance -or $Con
 if ($ContentChecks) { $EnableEditor = $true }
 if ($ContentChecks -and $Modules -ne 'Domain') { throw 'Content checks require -Modules Domain.' }
 if ($CorePerformance -and $Modules -ne 'None') { throw 'Core performance checks require -Modules None.' }
+if ($CompositeSite -and ($Modules -ne 'None' -or $CorePerformance -or $ContentChecks)) { throw 'Composite site checks require -Modules None without another fixture.' }
 if ($CorePerformance -or $DomainPerformance) { $Profile = $true }
 if ($DomainPerformance -and ($Modules -ne 'Domain' -or $CorePerformance)) { throw 'Domain performance checks require -Modules Domain without -CorePerformance.' }
 if (Get-CimInstance Win32_Process -Filter "Name='RimWorld.exe'" | Where-Object { $_.ExecutablePath -eq 'D:\RimWorld-Dev\RimWorld.exe' }) { throw 'The offline development copy is already running.' }
@@ -62,10 +64,14 @@ if ($DomainPerformance -or $BloodSeaSurface) {
     & $Dotnet build (Join-Path $PSScriptRoot '../../CQF.Domain/CQF.Domain.csproj') -c Release -v quiet "-p:RimWorldDir=$taskGame" "-p:HarmonyPath=$taskGame/Mods/Workshop-2009463077/1.7/Assemblies/0Harmony.dll" "-p:CoreAssembly=$taskCandidate/1.7/Assemblies/net10.0/QuestEditor_Library.dll" "-p:OutputPath=$taskDomain/" *> (Join-Path $taskOutput 'build-domain.log')
     if ($LASTEXITCODE -ne 0) { throw ('Domain module compilation failed: ' + $taskOutput) }
 }
-$taskFixtureProject = if($ProjectionQuality) { Join-Path $PSScriptRoot '../ProjectionQualityRuntime/Checks.csproj' } elseif($BloodSeaSurface) { Join-Path $PSScriptRoot '../BloodSeaSurfaceRuntime/Checks.csproj' } elseif($ContentChecks -eq 'MapLayouts') { Join-Path $PSScriptRoot '../MapLayoutsRuntime/Checks.csproj' } elseif($ContentChecks -eq 'DialogPresentation') { Join-Path $PSScriptRoot '../DialogPresentationRuntime/Checks.csproj' } elseif($DomainPerformance) { Join-Path $PSScriptRoot '../DomainPerformanceRuntime/Checks.csproj' } elseif($CorePerformance) { Join-Path $PSScriptRoot '../CorePerformanceRuntime/Checks.csproj' } elseif($taskFeatureEnabled) { Join-Path $PSScriptRoot 'Checks.csproj' } else { Join-Path $PSScriptRoot '../ProjectionModulesRuntime/Checks.csproj' }
+$taskFixtureProject = if($CompositeSite) { Join-Path $PSScriptRoot '../CompositeSiteRuntime/Checks.csproj' } elseif($ProjectionQuality) { Join-Path $PSScriptRoot '../ProjectionQualityRuntime/Checks.csproj' } elseif($BloodSeaSurface) { Join-Path $PSScriptRoot '../BloodSeaSurfaceRuntime/Checks.csproj' } elseif($ContentChecks -eq 'MapLayouts') { Join-Path $PSScriptRoot '../MapLayoutsRuntime/Checks.csproj' } elseif($ContentChecks -eq 'DialogPresentation') { Join-Path $PSScriptRoot '../DialogPresentationRuntime/Checks.csproj' } elseif($DomainPerformance) { Join-Path $PSScriptRoot '../DomainPerformanceRuntime/Checks.csproj' } elseif($CorePerformance) { Join-Path $PSScriptRoot '../CorePerformanceRuntime/Checks.csproj' } elseif($taskFeatureEnabled) { Join-Path $PSScriptRoot 'Checks.csproj' } else { Join-Path $PSScriptRoot '../ProjectionModulesRuntime/Checks.csproj' }
 $taskFixtureFolder = if($taskFeatureEnabled -or $DomainPerformance -or $ContentChecks -or $BloodSeaSurface) { 'Checks' } else { 'Assemblies' }
 & $Dotnet build $taskFixtureProject -c Release -v quiet "-p:RimWorldDir=$taskGame" "-p:HarmonyPath=$taskGame/Mods/Workshop-2009463077/1.7/Assemblies/0Harmony.dll" "-p:CoreAssembly=$taskCandidate/1.7/Assemblies/net10.0/QuestEditor_Library.dll" "-p:CQFCoreAssembly=$taskCandidate/1.7/Assemblies/net10.0/QuestEditor_Library.dll" "-p:CQFEditorAssembly=$taskCandidate/1.7/Optional/Editor/CQF.Editor.dll" "-p:ProjectionAssembly=$taskProjection/CQF.MapProjections.dll" "-p:DomainAssembly=$taskDomain/CQF.Domain.dll" "-p:OutputPath=$taskFixture/$taskFixtureFolder/" *> (Join-Path $taskOutput 'build-fixture.log')
 if ($LASTEXITCODE -ne 0) { throw ('Fixture compilation failed: ' + $taskOutput) }
+if ($CompositeSite) {
+    New-Item -ItemType Directory -Path (Join-Path $taskFixture 'Defs') -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../CompositeSiteRuntime/Site.xml') -Destination (Join-Path $taskFixture 'Defs/Site.xml')
+}
 '<ModMetaData><name>CQF_MapProjectionChecks</name><author>24904</author><packageId>local.cqfprojectionchecks</packageId><supportedVersions><li>1.7</li></supportedVersions></ModMetaData>' | Set-Content -LiteralPath (Join-Path $taskFixture 'About/About.xml') -Encoding utf8
 $taskRequest = switch($Modules) { 'MapProjections' { 'MapProjections' }; 'Both' { 'Domain,MapProjections' }; 'Domain' { 'Domain' }; default { '' } }
 $taskDeclaration = if($taskFeatureEnabled -or $DomainPerformance -or $ContentChecks -or $BloodSeaSurface) { '<li RequiresCQFModule="' + $taskRequest + '">Checks</li>' } elseif($taskRequest) { New-Item -ItemType Directory -Path (Join-Path $taskFixture 'Request') -Force | Out-Null; '<li RequiresCQFModule="' + $taskRequest + '">Request</li>' } else { '' }
@@ -81,6 +87,7 @@ if ($ProjectionQuality) { $taskArguments += '-cqfprojectionquality' }
 if ($ProjectionPaired) { $taskArguments += '-cqfprojectionpaired' }
 if ($ProjectionPool) { $taskArguments += '-cqfprojectionpoolpaired' }
 if ($CorePerformance) { $taskArguments += '-cqfcoreperformancechecks' }
+if ($CompositeSite) { $taskArguments += '-cqfcompositesitechecks' }
 if ($DomainPerformance) { $taskArguments += '-cqfdomainperformancechecks' }
 if ($DomainGameplay) { $taskArguments += '-cqfdomaingameplaychecks' }
 if ($BloodSeaSurface) { $taskArguments += '-cqfbloodseasurfacechecks' }

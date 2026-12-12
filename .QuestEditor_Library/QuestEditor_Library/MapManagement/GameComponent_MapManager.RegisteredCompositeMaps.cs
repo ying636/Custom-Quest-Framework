@@ -92,12 +92,15 @@ public sealed partial class GameComponent_MapManager
         return maps;
     }
 
-    private string? CompositeRemovalBlock(List<Map> maps)
+    private string? CompositeRemovalBlock(List<Map> maps, bool protectSitePawns = false)
     {
         HashSet<MapParent> parents = new(maps.Select(map => map.Parent));
         foreach (Map map in maps)
         {
             if (HasCompositeColonists(map) || (!IsHibernating(map) && map.mapPawns.AnyPawnBlockingMapRemoval))
+                return "CQF_Composite_BranchOccupied";
+            if (protectSitePawns && map.mapPawns.AllPawns.Any(pawn => !pawn.Dead &&
+                (pawn.Faction == Faction.OfPlayer || pawn.HostFaction == Faction.OfPlayer)))
                 return "CQF_Composite_BranchOccupied";
             if (map.Parent is MapParent_Custom parent &&
                 (parent.entrance?.thereIsPawnIsEntering == true || parent.exit?.thereIsPawnIsEntering == true))

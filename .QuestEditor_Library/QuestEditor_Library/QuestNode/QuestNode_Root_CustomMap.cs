@@ -86,9 +86,11 @@ namespace QuestEditor_Library
             y += 30f;
             CQFEditorTools.DrawSelectableText(y, "MapFaction".Translate(), ref this.faction, () => CQFEditorTools.DrawFloatMenu<FactionDef>(DefDatabase<FactionDef>.AllDefs.ToList().FindAll((f) => !f.isPlayer), (f) => this.faction = f.defName, (f) => f.label, new List<FloatMenuOption>() { new FloatMenuOption("RandomHostile".Translate(), () => this.faction = "RandomHostile"), new FloatMenuOption("RandomAlly".Translate(), () => this.faction = "RandomAlly"), new FloatMenuOption("RandomNeutral".Translate(), () => this.faction = "RandomNeutral"), }), 7f + x, 120f);
             y += 30f;
-            CQFEditorTools.DrawLabelAndText_Line(y, "SiteIconPath".Translate(), ref this.siteIconPath, x + 7f, 150f);
+            Dialog_SelectDialogImage.DrawPathField(new Rect(x + 7f, y, inRect.width - x - 19f, 26f),
+                "SiteIconPath".Translate(), this.siteIconPath, path => this.siteIconPath = path);
             y += 30f;
-            CQFEditorTools.DrawLabelAndText_Line(y, "ExpandingIconPath".Translate(), ref this.expandingIconPath, x + 7f, 150f);
+            Dialog_SelectDialogImage.DrawPathField(new Rect(x + 7f, y, inRect.width - x - 19f, 26f),
+                "ExpandingIconPath".Translate(), this.expandingIconPath, path => this.expandingIconPath = path);
             y += 30f;
             Widgets.CheckboxLabeled(new Rect(x + 7f, y, 300f, 25f), "DisdestroyBecauseOfNoColonist".Translate(), ref this.disdestroyBecauseOfNoColonist);
             y += 30f;

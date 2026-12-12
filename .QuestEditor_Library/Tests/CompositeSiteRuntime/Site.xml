@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <QuestEditor_Library.CustomMapDataDef Name="CQF_TestCompositeSiteRegion" Abstract="True">
+    <size>(24,1,24)</size>
+    <terrainsRect>
+      <li><key>Soil</key><value><li>(0,0,23,23)</li></value></li>
+    </terrainsRect>
+    <fogged>false</fogged>
+  </QuestEditor_Library.CustomMapDataDef>
+  <QuestEditor_Library.CustomMapDataDef ParentName="CQF_TestCompositeSiteRegion">
+    <defName>CQF_TestCompositeSiteWest</defName>
+    <label>CQF_TestCompositeSiteWest</label>
+  </QuestEditor_Library.CustomMapDataDef>
+  <QuestEditor_Library.CustomMapDataDef ParentName="CQF_TestCompositeSiteRegion">
+    <defName>CQF_TestCompositeSiteEast</defName>
+    <label>CQF_TestCompositeSiteEast</label>
+  </QuestEditor_Library.CustomMapDataDef>
+  <QuestEditor_Library.CQFCompositeMapDef>
+    <defName>CQF_TestCompositeStation</defName>
+    <label>CQF_TestCompositeStation</label>
+    <entry>West</entry>
+    <entryCell>(5,0,5)</entryCell>
+    <regions>
+      <li><id>West</id><map>CQF_TestCompositeSiteWest</map><position>(0,0)</position></li>
+      <li><id>East</id><map>CQF_TestCompositeSiteEast</map><position>(1,0)</position></li>
+    </regions>
+    <edges>
+      <li>
+        <from>West</from><to>East</to>
+        <fromEdge>East</fromEdge><toEdge>West</toEdge>
+        <fromStart>12</fromStart><toStart>12</toStart><length>3</length>
+      </li>
+    </edges>
+    <portals>
+      <li><from>West</from><to>East</to><fromCell>(8,0,8)</fromCell><toCell>(8,0,8)</toCell></li>
+    </portals>
+  </QuestEditor_Library.CQFCompositeMapDef>
+  <QuestScriptDef>
+    <defName>CQF_TestCompositeSiteQuest</defName>
+    <questNameRules><rulesStrings><li>questName->CQF_TestCompositeSiteQuest</li></rulesStrings></questNameRules>
+    <questDescriptionRules><rulesStrings><li>questDescription->CQF_TestCompositeSiteQuest</li></rulesStrings></questDescriptionRules>
+    <autoAccept>true</autoAccept>
+    <root Class="QuestEditor_Library.QuestNode_GenerateCompositeSite">
+      <compositeMap>CQF_TestCompositeStation</compositeMap>
+      <tile>$targetTile</tile>
+      <siteIconPath>Spawner</siteIconPath>
+      <expandingIconPath>Spawner</expandingIconPath>
+      <storeAs>station</storeAs>
+    </root>
+  </QuestScriptDef>
+</Defs>

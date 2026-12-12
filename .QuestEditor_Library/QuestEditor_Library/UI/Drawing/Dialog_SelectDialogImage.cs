@@ -10,26 +10,50 @@ namespace QuestEditor_Library
 {
     public class Dialog_SelectDialogImage : Window
     {
-        public Dialog_SelectDialogImage(Action<string> selectAction, string currentPath = null)
+        public Dialog_SelectDialogImage(Action<string> selectAction, string? currentPath = null)
+            : this(selectAction, currentPath, "DialogImage_Title".Translate(), false) { }
+
+        private Dialog_SelectDialogImage(Action<string> selectAction, string? currentPath, string title, bool allTextures)
         {
             this.selectAction = selectAction;
             this.currentPath = currentPath;
+            this.title = title;
             this.forcePause = true;
             this.absorbInputAroundWindow = true;
             this.closeOnClickedOutside = false;
             this.doCloseX = true;
-            this.images = LoadImages();
+            this.images = allTextures ? LoadedModManager.RunningModsListForReading
+                .SelectMany(mod => mod.GetContentHolder<Texture2D>().contentList.Keys.Select(path =>
+                    new DialogImageResource(mod.Name, mod.PackageIdPlayerFacing, path, Path.GetFileName(path))))
+                .OrderBy(image => image.modName).ThenBy(image => image.path).ToList() : LoadImages();
             this.modNames = this.images.Select(x => x.modName).Distinct().OrderBy(x => x).ToList();
-            this.filteredImages = this.images;
+            this.UpdateFilteredImages();
         }
 
         public override Vector2 InitialSize => new Vector2(900f, 700f);
+
+        internal static void DrawPathField(Rect row, string label, string? path, Action<string> select)
+        {
+            float labelWidth = Mathf.Min(150f, row.width * 0.38f);
+            Widgets.Label(new Rect(row.x, row.y, labelWidth, row.height), label);
+            Rect icon = new(row.x + labelWidth, row.y, row.height, row.height);
+            if (!path.NullOrEmpty() && ContentFinder<Texture2D>.Get(path!, false) is { } texture)
+                Widgets.DrawTextureFitted(icon, texture, 1f);
+            float buttonWidth = Mathf.Min(72f, Mathf.Max(44f, row.width * 0.18f));
+            Rect button = new(row.xMax - buttonWidth, row.y, buttonWidth, row.height);
+            if (Widgets.ButtonInvisible(icon) || CQFUIStyle.ButtonText(button, "Select".Translate(), false))
+                Find.WindowStack.Add(new Dialog_SelectDialogImage(select, path ?? string.Empty, label, true));
+            TooltipHandler.TipRegion(icon, path.NullOrEmpty() ? label : path);
+            Rect field = new(icon.xMax + 4f, row.y, Mathf.Max(0f, button.x - icon.xMax - 8f), row.height);
+            string edited = Widgets.TextField(field, path ?? string.Empty);
+            if (edited != (path ?? string.Empty)) select(edited);
+        }
 
         public override void DoWindowContents(Rect inRect)
         {
             using CQFUIScope cqfUIScope = new CQFUIScope(inRect.width, inRect.height);
             Text.Font = GameFont.Medium;
-            Widgets.Label(new Rect(0f, 0f, Mathf.Max(0f, inRect.width - 30f), 35f), "DialogImage_Title".Translate());
+            Widgets.Label(new Rect(0f, 0f, Mathf.Max(0f, inRect.width - 30f), 35f), this.title);
             Text.Font = GameFont.Small;
             Widgets.Label(new Rect(0f, 40f, 80f, 25f), "DialogImage_Mod".Translate());
             if (CQFUIStyle.ButtonText(new Rect(85f, 40f, Mathf.Max(40f, Mathf.Min(260f, inRect.width - 85f)), 25f), this.selectedMod.NullOrEmpty() ? "DialogImage_All".Translate() : this.selectedMod, false))
@@ -62,19 +86,18 @@ namespace QuestEditor_Library
 
             float top = searchY + 35f;
             float contentWidth = inRect.width - 16f;
-            float viewHeight = Mathf.Max(inRect.height - top, this.contentHeight);
-            Widgets.BeginScrollView(new Rect(0f, top, inRect.width, inRect.height - top), ref this.scrollPosition, new Rect(0f, 0f, contentWidth, viewHeight));
+            float visibleHeight = inRect.height - top;
+            float viewHeight = Mathf.Max(visibleHeight, this.contentHeight);
+            Widgets.BeginScrollView(new Rect(0f, top, inRect.width, visibleHeight), ref this.scrollPosition, new Rect(0f, 0f, contentWidth, viewHeight));
             using CQFUIScope contentScope = new CQFUIScope(contentWidth);
-            float y = 0f;
-            string lastMod = null;
-            foreach (DialogImageResource image in this.filteredImages)
+            float visibleTop = this.scrollPosition.y;
+            float visibleBottom = visibleTop + visibleHeight;
+            foreach ((DialogImageResource image, float y, bool startsGroup) in this.filteredImages)
             {
-                if (lastMod != image.modName)
-                {
-                    Widgets.Label(new Rect(0f, y, contentWidth, 25f), image.modName.Colorize(CQFUIStyle.Accent));
-                    y += 30f;
-                    lastMod = image.modName;
-                }
+                if (y - 30f > visibleBottom) break;
+                if (y + 60f < visibleTop) continue;
+                if (startsGroup)
+                    Widgets.Label(new Rect(0f, y - 30f, contentWidth, 25f), image.modName.Colorize(CQFUIStyle.Accent));
 
                 Rect rowRect = new Rect(0f, y, contentWidth, 60f);
                 if (image.path == this.currentPath)
@@ -98,10 +121,7 @@ namespace QuestEditor_Library
                 Widgets.Label(new Rect(70f, y, contentWidth - 80f, 25f), image.fileName);
                 Widgets.Label(new Rect(70f, y + 28f, contentWidth - 80f, 25f), image.packageId);
                 TooltipHandler.TipRegion(rowRect, image.modName + "\n" + image.packageId + "\n" + image.path);
-                y += 65f;
             }
-
-            this.contentHeight = y + 10f;
             Widgets.EndScrollView();
         }
 
@@ -135,14 +155,30 @@ namespace QuestEditor_Library
 
         private void UpdateFilteredImages()
         {
-            this.filteredImages = this.images.Where(x => (this.selectedMod.NullOrEmpty() || x.modName == this.selectedMod) && (this.searchTerm.NullOrEmpty() || x.path.IndexOf(this.searchTerm, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
+            this.filteredImages.Clear();
+            this.scrollPosition = Vector2.zero;
+            float y = 0f;
+            string? lastMod = null;
+            foreach (DialogImageResource image in this.images)
+            {
+                if ((!this.selectedMod.NullOrEmpty() && image.modName != this.selectedMod) ||
+                    (!this.searchTerm.NullOrEmpty() && image.path.IndexOf(this.searchTerm, StringComparison.OrdinalIgnoreCase) < 0))
+                    continue;
+                bool startsGroup = image.modName != lastMod;
+                if (startsGroup) y += 30f;
+                this.filteredImages.Add((image, y, startsGroup));
+                y += 65f;
+                lastMod = image.modName;
+            }
+            this.contentHeight = y + 10f;
         }
 
         private readonly Action<string> selectAction;
-        private readonly string currentPath;
+        private readonly string? currentPath;
+        private readonly string title;
         private readonly List<DialogImageResource> images;
         private readonly List<string> modNames;
-        private List<DialogImageResource> filteredImages;
+        private readonly List<(DialogImageResource Image, float Y, bool StartsGroup)> filteredImages = new();
         private string selectedMod = string.Empty;
         private string searchTerm = string.Empty;
         private Vector2 scrollPosition;

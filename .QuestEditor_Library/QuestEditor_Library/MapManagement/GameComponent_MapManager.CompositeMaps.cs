@@ -12,19 +12,67 @@ public sealed partial class GameComponent_MapManager
         map != null ? compositeByMap.GetValueOrDefault(map) : null;
 
     public CQFCompositeMapInstance GenerateCompositeMap(CQFCompositeMapDef definition, Map source,
-        IntVec3 entranceCell, Quest? quest = null)
+        IntVec3 entranceCell, Quest? quest = null) =>
+        GenerateCompositeMap(definition, source, entranceCell, quest, sourceIsEntry: false);
+
+    internal CQFCompositeMapInstance GenerateCompositeSiteMap(CQFCompositeSite site)
     {
-        ArgumentNullException.ThrowIfNull(definition);
+        if (site.Map is { } loaded && GetCompositeMap(loaded) is { } existing) return existing;
+        CQFCompositeMapDef definition = site.Definition;
+        ValidateCompositeDefinition(definition, definition.regions.Count);
+        if (MapGenerator.mapBeingGenerated != null || GameTools.isGeneratingMap)
+            throw new InvalidOperationException("[CQF] Composite site generation cannot run inside a map generator.");
+
+        try
+        {
+            CustomMapDataDef template = site.EntryTemplate;
+            Map entry = MapGenerator.GenerateMap(template.size, site, site.MapGeneratorDef,
+                template.GetSteps().Append(new GenStepWithParams(CQFCompositeMapDefs.CQF_CompositeMapVisibility, new GenStepParams())));
+            if (!site.GenerationCompleted)
+                throw new InvalidOperationException("[CQF] Composite site entry generation did not complete: " + definition.defName);
+            return GenerateCompositeMap(definition, entry, definition.entryCell, site.Quest, sourceIsEntry: true);
+        }
+        catch (Exception error)
+        {
+            try
+            {
+                if (site.Map is { } failed) game.DeinitAndRemoveMap(failed, notifyPlayer: false);
+            }
+            catch (Exception cleanup)
+            {
+                throw new AggregateException("[CQF] Composite site cleanup failed: " + definition.defName, error, cleanup);
+            }
+            throw;
+        }
+    }
+
+    internal string? CompositeSiteRemovalBlock(Map entry)
+    {
+        if (GetCompositeMap(entry) is not { } instance) return null;
+        return CompositeRemovalBlock(GetCompositeBranchMaps(instance, instance.Groups), protectSitePawns: true);
+    }
+
+    internal void RemoveCompositeSiteRegions(Map entry)
+    {
+        if (GetCompositeMap(entry) is not { } instance) return;
+        List<Map> regions = GetCompositeBranchMaps(instance, instance.Groups);
+        if (CompositeRemovalBlock(regions, protectSitePawns: true) is { } blocked)
+            throw new InvalidOperationException(blocked.Translate().ToString());
+        regions.Remove(entry);
+        RemoveCompositeBranchMaps(regions);
+        if (GetCompositeMap(entry) == instance) ForgetRegisteredCompositeRegion(entry);
+    }
+
+    private CQFCompositeMapInstance GenerateCompositeMap(CQFCompositeMapDef definition, Map source,
+        IntVec3 entranceCell, Quest? quest, bool sourceIsEntry)
+    {
         ValidateMap(source);
         if (GameTools.isGeneratingMap || MapGenerator.mapBeingGenerated != null)
             throw new InvalidOperationException("[CQF] Composite map generation requires a finished source map.");
         if (!game.Maps.Contains(source) || !ValidArrival(source, entranceCell) || entranceCell.GetFirstBuilding(source) != null)
             throw new InvalidOperationException("[CQF] Invalid composite map entrance cell: " + entranceCell);
-        string[] errors = definition.Validate().ToArray();
-        if (errors.Length > 0)
-            throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
-        if (definition.regions.Count > sbyte.MaxValue + 1 - TotalMapCount)
-            throw new InvalidOperationException("[CQF] Too many maps to generate " + definition.defName);
+        ArgumentNullException.ThrowIfNull(definition);
+        ValidateCompositeDefinition(definition, definition.regions.Count - (sourceIsEntry ? 1 : 0));
 
         CQFCompositeMapInstance instance = new(definition, source, entranceCell);
         List<CQFCompositeMapParent> parents = new();
@@ -35,9 +83,14 @@ public sealed partial class GameComponent_MapManager
             foreach (CQFCompositeMapRegion region in definition.regions)
             {
                 phase = region.id;
+                if (sourceIsEntry && region.id == definition.entry)
+                {
+                    instance.Add(region.id, source);
+                    continue;
+                }
                 CQFCompositeMapParent parent = (CQFCompositeMapParent)WorldObjectMaker.MakeWorldObject(CQFCompositeMapDefs.CQF_CompositeMapRegion);
                 parents.Add(parent);
-                parent.organizationScope = parents[0].ID;
+                parent.organizationScope = sourceIsEntry ? source.Parent.ID : parents[0].ID;
                 parent.mapDataDef = region.map;
                 parent.quest = quest!;
                 parent.Tile = source.Tile;
@@ -60,8 +113,11 @@ public sealed partial class GameComponent_MapManager
                 PlaceCompositeEntrance(instance, definition, from, link.fromCell, to, link.toCell, link.twoWay);
             }
             phase = definition.entry;
-            entrance = PlaceCompositeEntrance(instance, definition, source, entranceCell, entryMap, definition.entryCell, twoWay: true);
-            instance.Bind(entrance);
+            if (!sourceIsEntry)
+            {
+                entrance = PlaceCompositeEntrance(instance, definition, source, entranceCell, entryMap, definition.entryCell, twoWay: true);
+                instance.Bind(entrance);
+            }
             compositeMaps.Add(instance);
             foreach (Map map in instance.Maps) compositeByMap.Add(map, instance);
             RegisterCompositeEdges(instance);
@@ -100,6 +156,11 @@ public sealed partial class GameComponent_MapManager
     {
         if (!compositeMaps.Contains(instance))
             throw new InvalidOperationException("[CQF] Composite map instance is unavailable.");
+        if (instance.Source == instance.EntryMap && instance.Source.Parent is CQFCompositeSite site)
+        {
+            game.DeinitAndRemoveMap(site.Map, notifyPlayer: false);
+            return;
+        }
         if (instance.UsesRegisteredMaps)
         {
             DestroyEntranceCompositeBranch(instance.RootGroup.Owner!);
@@ -363,6 +424,15 @@ public sealed partial class GameComponent_MapManager
 
     internal static bool ValidArrival(Map map, IntVec3 cell) =>
         cell.InBounds(map) && cell.Standable(map);
+
+    private void ValidateCompositeDefinition(CQFCompositeMapDef definition, int mapsToGenerate)
+    {
+        string[] errors = definition.Validate().ToArray();
+        if (errors.Length > 0)
+            throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
+        if (mapsToGenerate > sbyte.MaxValue + 1 - TotalMapCount)
+            throw new InvalidOperationException("[CQF] Too many maps to generate " + definition.defName);
+    }
 
     private void RemoveCompositeRegion(CQFCompositeMapParent parent)
     {

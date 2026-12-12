@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <CQF_CompositeMap>Composite Maps</CQF_CompositeMap>
+  <QuestNode_GenerateCompositeSite>Composite Maps</QuestNode_GenerateCompositeSite>
   <CQF_Composite_DestinationUnavailable>The destination map is unavailable.</CQF_Composite_DestinationUnavailable>
   <CQF_Composite_ArrivalBlocked>The arrival point is blocked.</CQF_Composite_ArrivalBlocked>
   <CQF_Composite_FullMap>Open full map</CQF_Composite_FullMap>

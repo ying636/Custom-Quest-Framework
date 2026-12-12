@@ -105,6 +105,12 @@ public sealed partial class PerformanceChecksDriver : MonoBehaviour
         Check(originalBiome != overrideBiome && !mixed.IsMixedBiome && mixed.GetBiomeAt(map.Center) == originalBiome,
             "non-mixed submap initially resolves its native biome");
         ecology.Biome = overrideBiome;
+        IEnumerable<BiomeDef> firstBiomeList = map.Biomes;
+        Check(firstBiomeList.Single() == overrideBiome, "the overridden map reports one biome");
+        ecology.Biome = originalBiome;
+        Check(map.Biomes.Single() == originalBiome && firstBiomeList.Single() == overrideBiome,
+            "changing a biome override updates future queries while preserving earlier results");
+        ecology.Biome = overrideBiome;
         Check(mixed.GetBiomeAt(map.Center) == overrideBiome && mixed.GetBiomeAt(IntVec3.Invalid) == overrideBiome,
             "non-mixed biome queries preserve the overridden map biome and original out-of-bounds behavior");
         mixed.biomeGrid = new bool[map.Area];
@@ -117,7 +123,8 @@ public sealed partial class PerformanceChecksDriver : MonoBehaviour
             Check(mixed.GetBiomeAt(IntVec3.Invalid) == (ModsConfig.OdysseyActive ? null : overrideBiome),
                 "mixed biome out-of-bounds query follows the active DLC rules");
             ecology.Biome = null;
-            Check(mixed.GetBiomeAt(map.Center) == originalBiome, "removing the override restores the native biome query");
+            Check(mixed.GetBiomeAt(map.Center) == originalBiome && map.Biomes.SequenceEqual(map.TileInfo.Biomes),
+                "removing the override restores the native biome queries");
         }
         finally
         {

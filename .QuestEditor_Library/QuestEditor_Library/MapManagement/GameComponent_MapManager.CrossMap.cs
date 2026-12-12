@@ -38,6 +38,7 @@ public sealed partial class GameComponent_MapManager
         Map? parent = (map.Parent as PocketMapParent)?.sourceMap;
         if (GetCompositeMap(map) is { } instance && instance.GetGroup(map) is { } group)
         {
+            if (instance.Source == map) return null;
             if (outside) return instance.Source;
             if (map.Parent is not CQFCompositeMapParent && parent != null) return parent;
             if (group == instance.RootGroup) return instance.Source;

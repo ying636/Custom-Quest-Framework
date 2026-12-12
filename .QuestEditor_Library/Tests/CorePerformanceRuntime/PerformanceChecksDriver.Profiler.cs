@@ -21,6 +21,10 @@ public sealed partial class PerformanceChecksDriver
             .CreateDelegate<Func<MixedBiomeMapComponent, IntVec3, BiomeDef>>();
         MixedBiomeMapComponent submapBiomes = submap.MixedBiomeComp;
         IntVec3 submapCenter = submap.Center;
+        Func<Map, IEnumerable<BiomeDef>> mapBiomes = AccessTools.PropertyGetter(typeof(Map), nameof(Map.Biomes))
+            .CreateDelegate<Func<Map, IEnumerable<BiomeDef>>>();
+        MapComponent_CQFEcology ecology = submap.GetComponent<MapComponent_CQFEcology>();
+        BiomeDef? originalOverride = ecology.Biome;
         ProfilerPrefsData prefs = ProfilerPrefs.Current;
         List<string> oldTargets = prefs.instrumentationTargets;
         bool oldInstrumentation = prefs.instrumentation, oldAlloc = prefs.allocTracking, oldMute = prefs.autoMuteTrivial, oldMain = prefs.mainThreadOnly;
@@ -44,7 +48,7 @@ public sealed partial class PerformanceChecksDriver
         {
             Check(ProfilerInstrumentation.IsSupported && ProfilerInstrumentation.IsEnabled && FrameProfiler.AllocationTrackingSupported,
                 "native profiler and allocation tracking are available");
-            foreach (string scenario in new[] { "MapEmpty", "Map100Schedules", "100IdleTraps", "100PollingTraps", "100TriggeredTraps", "MainMapAnimals", "SubmapAnimals", "NonMixedCellBiome" })
+            foreach (string scenario in new[] { "MapEmpty", "Map100Schedules", "100IdleTraps", "100PollingTraps", "100TriggeredTraps", "MainMapAnimals", "SubmapAnimals", "NonMixedCellBiome", "OverriddenBiomeList" })
             {
                 WildAnimalSpawner? spawner = scenario switch
                 {
@@ -53,7 +57,9 @@ public sealed partial class PerformanceChecksDriver
                     _ => null
                 };
                 bool profileBiome = scenario == "NonMixedCellBiome";
-                BiomeDef expectedBiome = profileBiome ? submap.Biome : null!;
+                bool profileBiomeList = scenario == "OverriddenBiomeList";
+                if (profileBiomeList) ecology.Biome = BiomeDefOf.TemperateForest;
+                BiomeDef expectedBiome = profileBiome || profileBiomeList ? submap.Biome : null!;
                 int fullEcosystems = 0, matchingBiomes = 0;
                 bool expectedFull = spawner != null && ecosystemFull(spawner);
                 data.pawnSpawnDatas_Tick.Clear();
@@ -88,6 +94,11 @@ public sealed partial class PerformanceChecksDriver
                             for (int i = 0; i < 1000; i++)
                                 if (biomeAt(submapBiomes, submapCenter) == expectedBiome) matchingBiomes++;
                         }
+                        else if (profileBiomeList)
+                        {
+                            for (int i = 0; i < 1000; i++)
+                                if (mapBiomes(submap).Single() == expectedBiome) matchingBiomes++;
+                        }
                         else if (scenario.StartsWith("Map", StringComparison.Ordinal))
                             for (int i = 0; i < 1000; i++) data.MapComponentTick();
                         else
@@ -100,8 +111,8 @@ public sealed partial class PerformanceChecksDriver
                 session.SetPaused(true);
                 if (spawner != null)
                     Check(fullEcosystems == (expectedFull ? 150000 : 0), "animal capacity stays consistent across samples: " + scenario);
-                if (profileBiome)
-                    Check(matchingBiomes == 150000, "non-mixed cell biome stays consistent across samples");
+                if (profileBiome || profileBiomeList)
+                    Check(matchingBiomes == 150000, "the biome stays consistent across samples: " + scenario);
                 if (scenario == "Map100Schedules")
                     Check(data.pawnSpawnDatas_Tick.All(schedule => schedule.time == 150000), "all scheduled spawn timers advance once per measured call");
                 if (scenario == "100TriggeredTraps")
@@ -140,6 +151,7 @@ public sealed partial class PerformanceChecksDriver
         }
         finally
         {
+            ecology.Biome = originalOverride;
             FrameProfiler.SetEnabled(false);
             prefs.instrumentationTargets = oldTargets;
             prefs.instrumentation = oldInstrumentation;

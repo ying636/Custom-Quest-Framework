@@ -16,6 +16,24 @@ RimWorld 1.7 的 `CQFCompositeMapDef` 负责生成一组独立的 CQF 子地图�
 
 独立演示 Mod `HaiLuan.CQFLargeCityDemo` 提供 `CQF_CompositeCity`，包含五张 96×96 地表地图和一张 72×72 地下地图。启用演示后，在开发者菜单选择「CQF → 复合地图 → 大城市」，在来源地图上选择空地放置入口。在中央广场的组织演练告示牌上选择「开始组织演练」，仓库小队和地下小队分别通过街区边界和通道到广场换队。
 
+## 从世界地图进入复合地图站点
+
+在任务的 `QuestNode_Sequence.nodes` 里加入独立的 `QuestNode_GenerateCompositeSite`。它生成 `CQF_CompositeSite` 世界物件，商队在世界地图选择进入，第一次抵达时才生成整组地图。队伍从 `CQFCompositeMapDef.entry` 区域的 `entryCell` 进入，组内继续按 Def 的边界和传送点通行。
+
+```xml
+<li Class="QuestEditor_Library.QuestNode_GenerateCompositeSite">
+  <compositeMap>MyMod_Station</compositeMap>
+  <distance>10~20</distance>
+  <storeAs>station</storeAs>
+  <reenterable>true</reenterable>
+</li>
+```
+
+- `compositeMap` 引用已有的 `CQFCompositeMapDef`。`tile` 可选，填任务 Slate 的地块键时在指定空地块创建，例如 `<tile>$siteTile</tile>`。留空时按 `distance` 搜索可用地块。
+- `storeAs` 保存站点对象供后续任务节点使用。站点存在且地图尚未生成时，地图数据等待商队抵达。
+- 只要有殖民者、阻止回收的 Pawn 或正在通行的队员，站点保留整组地图。队伍经入口区重新组成商队后，空站点的整组地图可以回收。`reenterable` 默认为 `true`，保留世界站点供以后重新生成。填 `false` 时，整组回收后站点也会移除。
+- `siteIconPath` 和 `expandingIconPath` 可选，分别用于世界地图的普通图标和放大图标。在任务节点里可从已加载 Mod 的纹理中搜索并预览，XML 仍使用没有扩展名的纹理路径。
+
 ## 由入口创建复合地图
 
 在起始入口的 ThingDef 使用 `QuestEditor_Library.CustomMapEntrance_Composite`。这个入口支持普通地图 Def 和随机地图池。首次生成的地图是入口所管理布局组的首个成员。来源地图已属于某个复合实例时，新组通过来源区域接入该实例。

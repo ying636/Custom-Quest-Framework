@@ -21,6 +21,14 @@ namespace QuestEditor_Library
                 if (parent is CQFCompositeMapParent composite) composite.GenerationCompleted = spawned != null;
 #endif
             }
+#if RIMWORLD_1_7
+            else if (map.Parent is CQFCompositeSite compositeSite)
+            {
+                CustomMapDataDef template = compositeSite.EntryTemplate;
+                compositeSite.GenerationCompleted = GenStep_CustomMap.SpawnCustomMap(map, parms, template, compositeSite.Quest,
+                    false, null, false, true, false, template.destroyAllThing) != null;
+            }
+#endif
             else if (map.Parent is EditorMapObject editor && editor.mapDef != null)
             {
                 GenStep_CustomMap.SpawnCustomMap(map, parms, editor.mapDef, null,
