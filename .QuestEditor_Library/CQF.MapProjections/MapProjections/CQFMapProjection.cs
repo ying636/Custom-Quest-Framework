@@ -16,6 +16,7 @@ public sealed class CQFMapProjection : IExposable, IDisposable
         get
         {
             CellRect bounds = SourceBounds;
+            if (ViewZoom == 1f) return new Rect(bounds.minX, bounds.minZ, bounds.Width, bounds.Height);
             float width = bounds.Width * ViewZoom, height = bounds.Height * ViewZoom;
             Vector2 center = ViewZoom >= 1f ? new Vector2(bounds.minX + bounds.Width / 2f, bounds.minZ + bounds.Height / 2f) : viewCenter;
             center.x = Mathf.Clamp(center.x, bounds.minX + width / 2f, bounds.maxX + 1f - width / 2f);
@@ -38,6 +39,7 @@ public sealed class CQFMapProjection : IExposable, IDisposable
     public int RenderedFrame => renderer?.RenderedFrame ?? -1;
     public Rect TextureBounds => renderer?.RenderedBounds ?? default;
     public Func<CQFMapProjection, Camera, Rect, int>? RefreshFramesForView { get; set; }
+    public bool AllowFrameSharing { get; set; } = true;
 
     public Vector3 ToSource(Vector3 hostPosition)
     {
@@ -63,7 +65,7 @@ public sealed class CQFMapProjection : IExposable, IDisposable
         id = id, name = name, sourceMap = sourceMap, sourceRect = sourceRect, destination = destination,
         mode = mode, background = background, enabled = enabled, resolution = resolution, refreshFrames = refreshFrames,
         allowZoom = allowZoom, matchCellSize = matchCellSize, autoResolution = autoResolution,
-        RefreshFramesForView = RefreshFramesForView,
+        RefreshFramesForView = RefreshFramesForView, AllowFrameSharing = AllowFrameSharing,
         viewZoom = viewZoom, viewCenter = viewCenter
     };
 
@@ -150,13 +152,16 @@ public sealed class CQFMapProjection : IExposable, IDisposable
         Scribe_Values.Look(ref viewCenter, "viewCenter", Vector2.zero);
     }
 
-    public void Draw(Map host)
+    public void Draw(Map host) => DrawInBatch(host, null);
+
+    internal void DrawInBatch(Map host, MapComponent_CQFMapProjections? batch)
     {
         if (!enabled || CQFMapProjectionContext.IsRendering) return;
         Validate(host);
         if (!Find.CameraDriver.CurrentViewRect.Overlaps(DestinationBounds)) return;
         renderer ??= new CQFMapProjectionRenderer(this);
-        renderer.Draw(host);
+        if (batch == null) renderer.Draw(host);
+        else renderer.DrawInBatch(host, batch);
     }
 
     public Camera GetInputCamera(Camera hostCamera)

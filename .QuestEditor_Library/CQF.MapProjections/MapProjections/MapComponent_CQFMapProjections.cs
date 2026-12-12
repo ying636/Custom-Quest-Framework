@@ -8,6 +8,7 @@ public sealed class MapComponent_CQFMapProjections : MapComponent, IDisposable
     public MapComponent_CQFMapProjections(Map map) : base(map) { }
 
     public IReadOnlyList<CQFMapProjection> Projections => projections;
+    internal Dictionary<(Map, UnityEngine.Rect, int, int, bool), CQFProjectionSurface> Surfaces => surfaces ??= new();
 
     public CQFMapProjection Add(CQFMapProjection projection)
     {
@@ -15,6 +16,7 @@ public sealed class MapComponent_CQFMapProjections : MapComponent, IDisposable
         if (projections.Any(other => other.id == projection.id))
             throw new InvalidOperationException("[CQF] Duplicate map projection ID: " + projection.id);
         if (projection.enabled) GameComponent_MapManager.Instance!.Activate(projection.sourceMap!);
+        if (projection.CanControl) CQFMapProjectionsModule.EnsureInteraction();
         projections.Add(projection);
         return projection;
     }
@@ -31,6 +33,7 @@ public sealed class MapComponent_CQFMapProjections : MapComponent, IDisposable
     {
         projection.Validate(map);
         if (projection.enabled) GameComponent_MapManager.Instance!.Activate(projection.sourceMap!);
+        if (projection.CanControl) CQFMapProjectionsModule.EnsureInteraction();
         int index = projections.FindIndex(candidate => candidate.id == projection.id);
         if (index < 0) projections.Add(projection);
         else
@@ -48,13 +51,14 @@ public sealed class MapComponent_CQFMapProjections : MapComponent, IDisposable
 
     public override void MapComponentUpdate()
     {
-        if (disposed || Scribe.mode != LoadSaveMode.Inactive || LongEventHandler.AnyEventNowOrWaiting) return;
+        if (disposed || projections.Count == 0 || Scribe.mode != LoadSaveMode.Inactive || LongEventHandler.AnyEventNowOrWaiting) return;
         foreach (CQFMapProjection projection in projections)
         {
             if (!projection.enabled) { projection.Dispose(); continue; }
             try
             {
                 projection.Validate(map);
+                if (projection.CanControl) CQFMapProjectionsModule.EnsureInteraction();
                 GameComponent_MapManager.Instance!.Activate(projection.sourceMap!);
             }
             catch (Exception error) { Fail(projection, error); }
@@ -64,13 +68,19 @@ public sealed class MapComponent_CQFMapProjections : MapComponent, IDisposable
     public override void MapComponentDraw()
     {
         if (disposed || CQFMapProjectionContext.IsRendering) return;
-        foreach (CQFMapProjection projection in projections)
+        var ui = GameComponent_CQFProjectionUI.Instance;
+        var batch = projections.Count > 1 ? this : null;
+        try
         {
-            if (GameComponent_CQFProjectionUI.Instance?.Session?.Original == projection) continue;
-            try { projection.Draw(map); }
-            catch (Exception error) { Fail(projection, error); }
+            foreach (CQFMapProjection projection in projections)
+            {
+                if (ui?.Session?.Original == projection) continue;
+                try { projection.DrawInBatch(map, batch); }
+                catch (Exception error) { Fail(projection, error); }
+            }
         }
-        GameComponent_CQFProjectionUI.Instance?.DrawSession(map);
+        finally { surfaces?.Clear(); }
+        ui?.DrawSession(map);
     }
 
     public override void MapRemoved() => Dispose();
@@ -129,6 +139,7 @@ public sealed class MapComponent_CQFMapProjections : MapComponent, IDisposable
     }
 
     private List<CQFMapProjection> projections = new();
+    private Dictionary<(Map, UnityEngine.Rect, int, int, bool), CQFProjectionSurface>? surfaces;
     private bool disposed;
 }
 #endif

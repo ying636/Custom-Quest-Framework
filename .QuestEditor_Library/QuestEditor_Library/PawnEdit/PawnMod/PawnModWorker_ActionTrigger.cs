@@ -74,22 +74,7 @@ namespace QuestEditor_Library
                     continue;
                 }
 
-                ThingActionTrigger trigger = comp.Triggers.Find(t => t.key == data.key);
-                if (trigger == null)
-                {
-                    trigger = new ThingActionTrigger
-                    {
-                        key = data.key
-                    };
-                    comp.Triggers.Add(trigger);
-                }
-
-                trigger.mode = data.mode;
-                trigger.actions = data.actions.ListFullCopy();
-                if (!trigger.things.Contains(pawn))
-                {
-                    trigger.things.Add(pawn);
-                }
+                comp.RegisterThingTrigger(pawn, data.key, data.mode, data.actions, true);
             }
         }
 

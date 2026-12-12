@@ -15,7 +15,7 @@ namespace QuestEditor_Library
         public static void PostFix(Building __instance, DamageInfo dinfo)
         {
             if (__instance.Spawned && __instance.Map.GetComponent<MapComponent_CustomMapData>()
-                is MapComponent_CustomMapData component)
+                is MapComponent_CustomMapData component && (component.HasDamageTriggers || component.pawnSpawnDatas_Building is { Count: > 0 }))
             {
                 component.Notify_ThingDamaged(__instance, dinfo);
             }
@@ -28,7 +28,7 @@ namespace QuestEditor_Library
         public static void PostFix(Pawn __instance, DamageInfo dinfo)
         {
             if (__instance.Spawned && __instance.Map.GetComponent<MapComponent_CustomMapData>()
-                is MapComponent_CustomMapData component)
+                is { HasDamageTriggers: true } component)
             {
                 component.Notify_ThingDamaged(__instance, dinfo);
             }
@@ -43,7 +43,8 @@ namespace QuestEditor_Library
         public static bool PreFix(Building __instance)
         {
             if (__instance.Spawned && __instance.Map.GetComponent<MapComponent_CustomMapData>() 
-                is MapComponent_CustomMapData component && component.PawnSpawnDatas_Building.TryGetValue(__instance, out List<PawnSpawnData> list))
+                is MapComponent_CustomMapData component && component.pawnSpawnDatas_Building is { Count: > 0 } spawns &&
+                spawns.TryGetValue(__instance, out List<PawnSpawnData> list))
             {
                 foreach (PawnSpawnData data in list)
                 {

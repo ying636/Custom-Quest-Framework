@@ -2452,17 +2452,10 @@ namespace QuestEditor_Library
         {
             foreach (var target in targets)
             {
-                if (target.Value.Map is Map map)
+                if (target.Value.Map is Map map && target.Value.Thing is Thing thing)
                 {
                     MapComponent_CustomMapData comp = MapComponent_CustomMapData.GetComp(map);
-                    if (comp.Triggers.Find(t => t.key == this.key)is ThingActionTrigger trigger)
-                    {
-                        trigger.things.Add(target.Value.Thing);
-                    }
-                    else
-                    {
-                        comp.Triggers.Add(new ThingActionTrigger() { mode = this.mode, key = this.key, actions = this.actions.ListFullCopy() });
-                    }
+                    comp.RegisterThingTrigger(thing, key, mode, actions, false);
                 }
             }
         }

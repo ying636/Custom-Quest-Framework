@@ -70,12 +70,12 @@ public static class Bootstrap
         return false;
     }
 
-    private static bool BeginSubmit(ICameraTextureRenderer backend, RenderTexture ___texture, Camera ___camera,
+    private static bool BeginSubmit(ICameraTextureRenderer backend, RenderTexture target, Camera ___camera,
         List<MeshDrawCommand> ___orderedCommands, out (long Alloc, long Time) __state)
     {
         __state = Sampling ? (GC.GetAllocatedBytesForCurrentThread(), Stopwatch.GetTimestamp()) : default;
         if (!LegacyMode) return true;
-        backend.Render(___texture, ___orderedCommands, CameraViewFactory.GetView(___camera), ___camera.rect, Color.clear);
+        backend.Render(target, ___orderedCommands, CameraViewFactory.GetView(___camera), ___camera.rect, Color.clear);
         return false;
     }
 

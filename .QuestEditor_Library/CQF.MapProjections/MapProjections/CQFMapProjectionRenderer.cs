@@ -13,13 +13,19 @@ namespace QuestEditor_Library;
 
 public sealed class CQFMapProjectionRenderer : IDisposable
 {
-    public CQFMapProjectionRenderer(CQFMapProjection projection) => this.projection = projection;
+    public CQFMapProjectionRenderer(CQFMapProjection projection)
+    {
+        this.projection = projection;
+        compareDrawOrder = CompareDrawOrder;
+    }
 
-    public RenderTexture? Texture => texture;
+    public RenderTexture? Texture => surface?.Texture;
     public int RenderedFrame { get; private set; } = -1;
     public Rect RenderedBounds { get; private set; }
 
-    public void Draw(Map host)
+    public void Draw(Map host) => DrawInBatch(host, null);
+
+    internal void DrawInBatch(Map host, MapComponent_CQFMapProjections? batch)
     {
         bool focused = ReferenceEquals(CQFMapProjectionContext.Focused, projection);
         Camera hostCamera = Find.Camera;
@@ -52,11 +58,37 @@ public sealed class CQFMapProjectionRenderer : IDisposable
             if (refreshFrames is < 1 or > 60)
                 throw new InvalidOperationException("[CQF] Invalid map projection refresh interval: " + projection.id);
         }
-        if (texture == null || invalidated || bounds != RenderedBounds || width != texture.width || height != texture.height
+        if (batch != null && !focused && projection.mode == CQFMapProjectionMode.Display && projection.AllowFrameSharing
+            && refreshFrames == 1 && projection.RefreshFramesForView == null)
+        {
+            var key = (projection.sourceMap!, bounds, width, height, projection.background);
+            if (batch.Surfaces.TryGetValue(key, out CQFProjectionSurface? shared))
+            {
+                if (surface != shared)
+                {
+                    shared.Retain();
+                    surface?.Release();
+                    surface = shared;
+                }
+                RenderedFrame = shared.Frame;
+                RenderedBounds = bounds;
+                renderedSource = projection.sourceMap;
+                renderedFocused = false;
+                invalidated = false;
+            }
+            else
+            {
+                Render(host, false, bounds, width, height, true);
+                batch.Surfaces.Add(key, surface!);
+            }
+        }
+        else if (surface == null || surface.Shared || invalidated || renderedSource != projection.sourceMap ||
+            bounds != RenderedBounds || width != surface.Texture.width || height != surface.Texture.height
             || focused != renderedFocused || Time.frameCount - RenderedFrame >= refreshFrames)
             Render(host, focused, bounds, width, height);
         float altitude = projection.background ? AltitudeLayer.BelowTerrain.AltitudeFor() - 0.01f : AltitudeLayer.MetaOverlays.AltitudeFor() + 0.05f;
-        material!.renderQueue = projection.background ? 1890 : 3950;
+        Material material = surface!.Material;
+        material.renderQueue = projection.background ? 1890 : 3950;
         Vector3 first = projection.ToHost(new Vector3(bounds.xMin, 0f, bounds.yMin));
         Vector3 last = projection.ToHost(new Vector3(bounds.xMax, 0f, bounds.yMax));
         Vector3 center = new((first.x + last.x) / 2f, altitude, (first.z + last.z) / 2f);
@@ -85,20 +117,21 @@ public sealed class CQFMapProjectionRenderer : IDisposable
         float aspect = bounds.width / bounds.height;
         int width = Mathf.Max(16, Mathf.RoundToInt(projection.resolution * Mathf.Min(1f, aspect)));
         int height = Mathf.Max(16, Mathf.RoundToInt(projection.resolution * Mathf.Min(1f, 1f / aspect)));
-        if (texture == null || invalidated || bounds != RenderedBounds || width != texture.width || height != texture.height
+        if (surface == null || surface.Shared || invalidated || renderedSource != projection.sourceMap ||
+            bounds != RenderedBounds || width != surface.Texture.width || height != surface.Texture.height
             || Time.frameCount - RenderedFrame >= projection.refreshFrames) Render(host, false, bounds, width, height);
-        return texture!;
+        return surface!.Texture;
     }
 
     public void Invalidate() => invalidated = true;
 
     public void Dispose()
     {
-        CQFProjectionRenderRetirement.Retire(texture, material);
+        surface?.Release();
         if (camera != null) UnityEngine.Object.Destroy(camera.gameObject);
         if (inputCamera != null) UnityEngine.Object.Destroy(inputCamera.gameObject);
-        texture = null;
-        material = null;
+        surface = null;
+        renderedSource = null;
         camera = null;
         inputCamera = null;
         commands.Clear();
@@ -109,7 +142,7 @@ public sealed class CQFMapProjectionRenderer : IDisposable
         renderPreparedItems = null;
     }
 
-    private void Render(Map host, bool focused, Rect bounds, int width, int height)
+    private void Render(Map host, bool focused, Rect bounds, int width, int height, bool shareable = false)
     {
         if (MeshDrawSubmission.IsCapturing) throw new InvalidOperationException("[CQF] Nested map projection capture is not supported.");
         Map source = projection.sourceMap!;
@@ -125,8 +158,9 @@ public sealed class CQFMapProjectionRenderer : IDisposable
         camera.nearClipPlane = 0.1f;
         camera.farClipPlane = 200f;
         camera.transform.position = new Vector3(bounds.center.x, 65f, bounds.center.y);
-        bool replace = texture == null || texture.width != width || texture.height != height;
-        RenderTexture target = texture!;
+        bool replace = surface == null || surface.Texture.width != width || surface.Texture.height != height
+            || surface.Shared && (!shareable || surface.Frame == Time.frameCount || renderedSource != source || !bounds.Equals(RenderedBounds));
+        RenderTexture target = Texture!;
         try
         {
             if (replace)
@@ -136,7 +170,8 @@ public sealed class CQFMapProjectionRenderer : IDisposable
                 if (!target.Create()) throw new InvalidOperationException("[CQF] Could not allocate map projection texture: " + projection.id);
             }
             commands.Clear();
-            using (CQFMapProjectionContext context = new(projection, hostCamera, camera))
+            CQFMapProjectionContext context = CQFMapProjectionContext.OpenRender(projection, hostCamera, camera);
+            try
             {
                 try
                 {
@@ -160,25 +195,20 @@ public sealed class CQFMapProjectionRenderer : IDisposable
                     commandOrder.Clear();
                     orderedCommands.Clear();
                     for (int i = 0; i < commands.Count; i++) commandOrder.Add(i);
-                    commandOrder.Sort(CompareDrawOrder);
+                    commandOrder.Sort(compareDrawOrder);
                     foreach (int index in commandOrder) orderedCommands.Add(commands[index]);
                     ICameraTextureRenderer backend = CameraTextureRenderer.Current
                         ?? throw new InvalidOperationException("[CQF] Map projection texture renderer is unavailable.");
                     SubmitCommands(backend, target);
                     if (replace)
                     {
-                        Material nextMaterial = new(ShaderDatabase.Transparent)
-                        {
-                            mainTexture = target,
-                            mainTextureScale = Vector2.one,
-                            mainTextureOffset = Vector2.zero
-                        };
-                        CQFProjectionRenderRetirement.Retire(texture, material);
-                        texture = target;
-                        material = nextMaterial;
+                        CQFProjectionSurface next = new(target);
+                        surface?.Release();
+                        surface = next;
                     }
-                    RenderedFrame = Time.frameCount;
+                    RenderedFrame = surface!.Frame = Time.frameCount;
                     RenderedBounds = bounds;
+                    renderedSource = source;
                     renderedFocused = focused;
                     invalidated = false;
                 }
@@ -188,10 +218,11 @@ public sealed class CQFMapProjectionRenderer : IDisposable
                     host.waterInfo.SetTextures();
                 }
             }
+            finally { context.EndScope(); }
         }
         catch
         {
-            if (replace && !ReferenceEquals(target, texture) && target != null)
+            if (replace && !ReferenceEquals(target, Texture) && target != null)
             {
                 target.Release();
                 UnityEngine.Object.Destroy(target);
@@ -255,14 +286,15 @@ public sealed class CQFMapProjectionRenderer : IDisposable
     }
 
     private readonly CQFMapProjection projection;
+    private readonly Comparison<int> compareDrawOrder;
     private readonly List<MeshDrawCommand> commands = new();
     private readonly List<MeshDrawCommand> orderedCommands = new();
     private readonly List<int> commandOrder = new();
     private readonly List<FinalDrawItem> preparedItems = new();
     private ICameraTextureRenderer? preparedBackend;
     private Action<RenderTexture, List<FinalDrawItem>, Camera, Rect, Color?, System.Numerics.Vector3?>? renderPreparedItems;
-    private RenderTexture? texture;
-    private Material? material;
+    private CQFProjectionSurface? surface;
+    private Map? renderedSource;
     private Camera? camera;
     private Camera? inputCamera;
     private bool renderedFocused;

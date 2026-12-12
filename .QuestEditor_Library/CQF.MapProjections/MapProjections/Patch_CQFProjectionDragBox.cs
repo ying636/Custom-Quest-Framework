@@ -6,6 +6,7 @@ using Verse;
 
 namespace QuestEditor_Library;
 
+[HarmonyPatchCategory(CQFMapProjectionsModule.Interaction)]
 [HarmonyPatch(typeof(DragBox), nameof(DragBox.ScreenRect), MethodType.Getter)]
 public static class Patch_CQFProjectionDragBox
 {

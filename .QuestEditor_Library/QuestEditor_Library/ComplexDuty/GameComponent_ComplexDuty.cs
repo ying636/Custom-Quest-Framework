@@ -99,6 +99,7 @@ namespace QuestEditor_Library
 
         public void NotifyPawnDamaged(Pawn pawn, DamageInfo dinfo)
         {
+            if (runtimes == null || runtimes.Count == 0) return;
             CustomDutyMap runtime = this.TryGetRuntime(pawn);
             if (runtime?.dutyMap == null)
             {

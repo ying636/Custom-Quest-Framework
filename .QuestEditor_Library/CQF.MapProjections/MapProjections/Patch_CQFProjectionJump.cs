@@ -4,6 +4,7 @@ using Verse;
 
 namespace QuestEditor_Library;
 
+[HarmonyPatchCategory(CQFMapProjectionsModule.Interaction)]
 [HarmonyPatch(typeof(CameraJumper), "TryJumpInternal", new[] { typeof(IntVec3), typeof(Map), typeof(CameraJumper.MovementMode) })]
 public static class Patch_CQFProjectionJump
 {

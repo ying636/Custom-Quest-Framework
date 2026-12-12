@@ -25,10 +25,10 @@ public sealed partial class QualityChecksDriver
         try
         {
             Bootstrap.LegacyMode = true;
-            submit.Invoke(renderer, new object[] { original });
+            submit.Invoke(renderer, new object[] { original, projection.Texture! });
             Check(original.TryReadPixels(projection.Texture!, out byte[] standard), "standard submission exposes native comparison pixels");
             Bootstrap.LegacyMode = false;
-            submit.Invoke(renderer, new object[] { original });
+            submit.Invoke(renderer, new object[] { original, projection.Texture! });
             Check(original.TryReadPixels(projection.Texture!, out byte[] reused) && standard.AsSpan().SequenceEqual(reused),
                 "standard and reusable submission produce byte-identical RGBA pixels for the same captured commands");
         }
@@ -36,7 +36,7 @@ public sealed partial class QualityChecksDriver
         try
         {
             commands.Clear();
-            submit.Invoke(renderer, new object[] { original });
+            submit.Invoke(renderer, new object[] { original, projection.Texture! });
             Check(original.TryReadPixels(projection.Texture!, out byte[] empty) && empty.All(value => value == 0),
                 "zero-command captures clear the previous image instead of displaying stale content");
         }
@@ -54,7 +54,7 @@ public sealed partial class QualityChecksDriver
             Check(wrapper.Calls > 0 && binding.GetValue(renderer) == null && prepared.Count == 0,
                 "alternate renderer without RenderItems retains standard rendering with an explicit warning");
             bool rejected = false;
-            try { submit.Invoke(renderer, new object[] { new ThrowingProjectionBackend(original) }); }
+            try { submit.Invoke(renderer, new object[] { new ThrowingProjectionBackend(original), projection.Texture! }); }
             catch (TargetInvocationException error) when (error.InnerException is InvalidOperationException { Message: "CQF expected drawing-buffer fault" }) { rejected = true; }
             Check(rejected && prepared.Count == 0, "submission exceptions propagate and still return prepared items");
         }

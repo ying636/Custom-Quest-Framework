@@ -5,12 +5,15 @@ namespace QuestEditor_Library;
 
 public sealed class CQFMapProjectionsModule : ICQFModule, ICQFMapLifetimeCollector
 {
+    internal static bool InteractionInstalled => interactionInstalled;
+
     public void Initialize()
     {
-        Harmony harmony = new("CQF.MapProjections");
         try
         {
-            harmony.PatchAll(typeof(CQFMapProjectionsModule).Assembly);
+            harmony.CreateClassProcessor(typeof(Patch_CQFProjectionSave)).Patch();
+            harmony.CreateClassProcessor(typeof(Patch_CQFProjectionCurrentMap)).Patch();
+            harmony.CreateClassProcessor(typeof(Patch_CQFProjectionCamera)).Patch();
             CQFModuleLoader.RegisterMapLifetimeModule(this);
         }
         catch
@@ -28,4 +31,42 @@ public sealed class CQFMapProjectionsModule : ICQFModule, ICQFMapLifetimeCollect
     {
         if (game.components != null) game.GetComponent<GameComponent_CQFProjectionUI>()?.Dispose();
     }
+
+    internal static void EnsureRendering()
+    {
+        if (!renderingInstalled) Install(Rendering, ref renderingInstalled);
+    }
+
+    internal static void EnsureInteraction()
+    {
+        if (interactionInstalled) return;
+        EnsureRendering();
+        Install(Interaction, ref interactionInstalled);
+    }
+
+    private static void Install(string category, ref bool installed)
+    {
+        lock (installLock)
+        {
+            if (installed) return;
+            var assembly = typeof(CQFMapProjectionsModule).Assembly;
+            try
+            {
+                harmony.PatchCategory(assembly, category);
+                installed = true;
+            }
+            catch
+            {
+                harmony.UnpatchCategory(assembly, category);
+                throw;
+            }
+        }
+    }
+
+    internal const string Rendering = "CQF.ProjectionRendering";
+    internal const string Interaction = "CQF.ProjectionInteraction";
+    private static readonly Harmony harmony = new("CQF.MapProjections");
+    private static readonly object installLock = new();
+    private static bool renderingInstalled;
+    private static bool interactionInstalled;
 }

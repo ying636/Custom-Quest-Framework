@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Xml;
 using QuestEditor_Library;
 using RimWorld;
@@ -7,6 +8,7 @@ internal static class EcologyChecks
 {
     public static void Run(Action<bool, string> check, Action<Action, string> reject)
     {
+        CheckMapQueries(check);
         TerrainDef soil = new TerrainDef { defName = "CQF_Check_Soil", fertility = 1f };
         TerrainDef water = new TerrainDef { defName = "CQF_Check_Water", tags = new List<string> { "Water" }, passability = Traversability.Impassable };
         ThingDef rock = new ThingDef { defName = "CQF_Check_Rock", size = new IntVec2(1, 1), building = new BuildingProperties { isNaturalRock = true }, passability = Traversability.Impassable };
@@ -65,5 +67,44 @@ internal static class EcologyChecks
         reject(() => new CQFLayoutPlanner().Plan(Context(new[] { island }), new CQFMapRegion?[] { null }), "isolated POI rejected by preflight reachability");
         rule.pointOfInterest.requireReachable = false;
         check(new CQFLayoutPlanner().Plan(Context(new[] { island }), new CQFMapRegion?[] { null }).Parts.Count == 1, "explicitly disabled reachability permits isolated POI");
+    }
+
+    private static void CheckMapQueries(Action<bool, string> check)
+    {
+        Map map = (Map)RuntimeHelpers.GetUninitializedObject(typeof(Map));
+        Map other = (Map)RuntimeHelpers.GetUninitializedObject(typeof(Map));
+        BiomeDef native = new() { defName = "CQF_Check_Native" };
+        BiomeDef custom = new() { defName = "CQF_Check_Custom" };
+        MapComponent_CQFEcology ecology = new(map) { Biome = custom };
+        map.components = new() { ecology };
+        other.components = new() { new MapComponent_CQFEcology(other) };
+        BiomeDef result = native;
+        Patch_CQFEcologyBiome.Postfix(map, ref result);
+        check(result == custom, "biome query applies the current map override");
+        result = native;
+        Patch_CQFEcologyBiome.Postfix(other, ref result);
+        check(result == native, "same component slot on a different map keeps its native biome");
+        map.components.Insert(0, new MapComponent_CustomMapData(map));
+        IEnumerable<BiomeDef> biomes = Array.Empty<BiomeDef>();
+        check(!Patch_CQFEcologyBiomes.Prefix(map, ref biomes) && biomes.Single() == custom, "biome lookup recovers after component reordering");
+        ecology.Biome = null;
+        check(Patch_CQFEcologyBiomes.Prefix(map, ref biomes), "clearing the override immediately restores native biome enumeration");
+        map.components.Clear();
+        Patch_CQFEcologyBiome.Postfix(map, ref result);
+        check(result == native, "missing ecology component leaves the result untouched");
+
+        MapParent_Custom parent = (MapParent_Custom)RuntimeHelpers.GetUninitializedObject(typeof(MapParent_Custom));
+        parent.tags = new() { "CQF_Parent" };
+        parent.mapDataDef = new CustomMapDataDef { defName = "CQF_Check_Incident", tags = new() { "CQF_Def" } };
+        map.info = new MapInfo { parent = parent };
+        IncidentWorker worker = new() { def = new IncidentDef { defName = "CQF_Check_Incident" } };
+        IncidentParms parms = new() { target = map };
+        foreach (string? tag in new string?[] { null, "CQF_Other", "CQF_Parent", "CQF_Def" })
+        {
+            worker.def.tags = tag == null ? null : new() { "CQF_First", tag };
+            bool allowed = true;
+            bool run = Patch_DisableIncident.prefix(worker, ref allowed, parms);
+            check(run == allowed && allowed == (tag is "CQF_Parent" or "CQF_Def"), "custom map incident tags: " + tag);
+        }
     }
 }

@@ -115,7 +115,9 @@ component.Remove("MyMod_Observation");
 - 添加启用投影会通过现有地图管理器唤醒来源。活动宿主中的启用投影阻止来源休眠。关闭或删除最后一个投影后，来源可再次按原接口休眠；删除投影不会擅自让来源休眠。
 - 主库通过 `ICQFMapLifetimeModule.KeepsMapActive(Game, Map)` 与 `BeforeMapsDisposed(Game)` 转发保活和退出释放，不引用投影类型；投影模块初始化时注册实现。Domain 仍通过原有 `ICQFMapModule` 接入同一个地图管理器，组合启用不替换领域运行对象。各释放步骤失败后仍继续其余资源，并汇总异常。
 - 投影配置随宿主地图保存，来源使用原版地图交叉引用。读档重新创建相机、纹理和材质；控制焦点与选择状态是临时状态。
-- `Copy()` 只复制配置，不共享相机或纹理；`Set()` 在验证成功后原位替换同标识投影，保持列表和绘制顺序。
+- `Copy()` 只复制配置和运行时策略，不复制渲染资源。`Set()` 在验证成功后原位替换同标识投影，保持列表和绘制顺序。
+- 同一宿主的一次绘制中，逐帧刷新的纯显示投影若来源地图、实际捕获矩形、纹理宽高和前后景相同，可共用一次离屏绘制。每个投影仍按自身目标区域和原有顺序提交。可控投影、自定义刷新回调、间隔刷新及独立预览不参与。关闭某个投影只减少引用，最后一个使用者释放后才交给延迟回收队列。
+- `Texture` 用于只读采样，不能靠纹理对象区分投影。子 Mod 如果根据投影身份改变来源画面，或要求每个投影都触发一次来源绘制，应将对应投影的 `AllowFrameSharing` 设为 `false`。该运行时属性默认开启，`Copy()` 保留其值，读档后需要重新设置。
 - `ViewRect` 为当前浮点来源视区，`VisibleCells` 为对应剔除范围，`ViewZoom` 为相对来源选区的缩放比例。`ZoomView(factor, sourceAnchor)`、`PanView(delta)`、`CenterView(cell)` 和 `ResetView()` 操作视角，`ScreenRect(hostCamera)` 返回宿主屏幕上的交互范围。修改来源选区时重置视角。
 - `CanZoom` 为考虑两个配置后的实际缩放权限；`DestinationBounds` 为实际宿主占地。`Copy()`、投影存档和 `CQFAction_SetMapProjection` 的 XML/存档均保存两项配置。`Set()` 和动作更新在验证成功后替换同标识对象，失败保留原对象。
 - 编辑草稿与来源缩略图不保存。保存游戏前、切换宿主地图或退出游戏时结束草稿并释放预览；保存只包含已经完成的投影。关闭编辑器恢复进入前的游戏速度。
@@ -133,19 +135,27 @@ component.Remove("MyMod_Observation");
 
 ## 验证入口
 
-本功能当前有 15 个补丁类和 15 个目标方法或属性；模块被请求时使用 Harmony owner `CQF.MapProjections` 安装，不启用 Camera+ 时注册其中 14 个，模块未被请求时为零。UIRootOnGUI 和 InnerWindowOnGUI 各使用 Prefix 与 Finalizer，其他目标各使用一个 Prefix 或 Postfix。原版 Root.OnGUI 在 UIRootOnGUI 完成、来源上下文释放后才调用 CameraDriverOnGUI，原版与 Camera+ 直接接收真实宿主地图和主相机。已删除 CameraDriverOnGUI、CameraDriver.Update 两个拦截补丁及内部输入导航类。UI.UIToMapPosition 的重复转换补丁也已删除，原版通过虚拟相机完成转换；两个鼠标入口分别保留格子无效状态、浮点边界与拖拽裁切。原版 Vector3 转 IntVec3 会将 y 设为 0，无法仅靠公共浮点入口保留 IntVec3.Invalid 的 IsValid=false，因此格子入口不能直接合并。
+Harmony owner 为 `CQF.MapProjections`。未请求模块时没有目标。初始化安装 SaveGame、Game.CurrentMap 和 Find.Camera，让地图与相机 getter 在第一次渲染前生效。第一次进入渲染上下文时增加 CurrentRealPosition、CurrentViewRect 和 UI.MapToUIPosition，Camera+ 可用时增加 ObserveMarker。启用可控投影、显式聚焦或手动建立输入上下文时确保渲染组已就绪，然后增加八个交互目标。开启控制后共 14 个目标，有 Camera+ 时为 15 个。各组在同一进程中只安装一次。
+
+在投影上下文中，UI.MapToUIPosition 通过 Projection.ToHost 和宿主相机直接转换标签位置，普通地图沿用原版。输入相机只在需要时创建，视角更新时只刷新已经读取的相机。渲染器和 GUI 分别复用一个空闲上下文，退出时清空地图、投影和相机引用。持有来源时由 AcquireSource 唤醒并撤销待休眠请求，IsSourceHeld 和 CollectHeldSources 阻止后续休眠，最后一次 ReleaseSource 按原状态请求休眠。界面组件无需每帧遍历持有列表。
+
+UIRootOnGUI 和 InnerWindowOnGUI 都使用 Prefix 与 Finalizer。两者共用一个空闲上下文，仅在对应 Finalizer 释放后归还。嵌套作用域、手动构造和渲染上下文保持独立。同一次 GUI 作用域内相同鼠标位置复用 Contains 结果，变更投影视角、移动指针或重新进入窗口时重新判断。子 Mod 调整投影视角后应通过 NotifyViewChanged 使当前命中失效。不要在作用域结束后持有 Current 引用。
+
+原版 Root.OnGUI 在 UIRootOnGUI 完成、来源上下文释放后才调用 CameraDriverOnGUI，原版与 Camera+ 直接接收真实宿主地图和主相机。原版通过虚拟相机完成 UIToMapPosition 转换；两个鼠标入口分别保留格子无效状态、浮点边界与拖拽裁切。原版 Vector3 转 IntVec3 会将 y 设为 0，无法仅靠公共浮点入口保留 IntVec3.Invalid 的 IsValid=false，因此格子入口不能直接合并。
 
 | 范围 | 原版或 Mod 目标 | 数量 |
 | --- | --- | --- |
 | 来源地图 | Game.CurrentMap.get | 1 |
 | 相机与视区 | Find.Camera.get、CameraDriver.CurrentRealPosition.get、CurrentViewRect.get | 3 |
-| 坐标与框选 | UI.MapToUIPosition、MouseCell、MouseMapPosition、DragBox.ScreenRect.get | 4 |
+| 坐标与框选 | UI.MapToUIPosition、UI.MouseCell、UI.MouseMapPosition、DragBox.ScreenRect.get | 4 |
 | GUI、延后窗口与绘制 | UIRoot_Play.UIRootOnGUI、Window.InnerWindowOnGUI、MapInterface.MapInterfaceUpdate | 3 |
 | 跳转与选择 | CameraJumper.TryJumpInternal(IntVec3, Map, MovementMode)、TrySelectInternal(Thing) | 2 |
 | 保存 | GameDataSaveLoader.SaveGame | 1 |
 | Camera+ 可选兼容 | EdgeUIInsets.ObserveMarker | 1 |
 
 `Tests/MapProjectionsRuntime/RunChecks.ps1` 编译独立候选，通过 RimDevTools 管理 `D:/RimWorld-Dev/RimWorld.exe`、独立存档 `D:/RimWorld-Dev/SaveData` 和隔离桌面。回执必须同时包含真实进程与离线参数、完整日志、原生截图和 `COMPLETE`。结果仅覆盖列出的原版与 CQF 路径，不能据此宣称已验证所有第三方 Mod 的绘制或命令。
+
+加 `-Profile` 后，四窗口在同一场景交替运行独立、共享、共享、独立四组，每组预热 35 帧并采集 120 帧。另用四个不同来源矩形验证独立捕获。核对实际渲染次数、纹理对象数量、同帧像素、首个窗口关闭后的纹理生命周期，以及变更裁切、切换交互和恢复共享的行为。
 
 加载验证使用 `-Modules None|Domain|MapProjections|Both`，每种模式采用不同 `-RunRoot`，避免残留夹具程序集交叉污染；可加 `-Language English|ChineseSimplified` 与 `-CameraPlus`。None / Domain 使用仅引用主库的 `Tests/ProjectionModulesRuntime` 夹具，实际检查未加载的程序集、组件、Patch、翻译和开发者入口；MapProjections / Both 使用完整游玩、菜单执行、缩放约束、休眠和存读档回归。`Tests/EditorModule` 的 `projections-*` 模式补充条件过滤、模块组合、错误声明及过早自动加载 DLL 布局检查。
 

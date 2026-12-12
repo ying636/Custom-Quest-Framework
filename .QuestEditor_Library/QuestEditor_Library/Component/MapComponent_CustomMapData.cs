@@ -86,13 +86,12 @@ namespace QuestEditor_Library
         {
             get
             {
-                if (this.triggers == null)
-                {
-                    this.triggers = new List<ThingActionTrigger>();
-                }
-                return this.triggers;
+                triggersExposed = true;
+                damageIndex = null;
+                return triggers ??= new List<ThingActionTrigger>();
             }
         }
+        internal bool HasDamageTriggers => triggers is { Count: > 0 };
         public List<CQFEventArea> EventAreas
         {
             get
@@ -131,6 +130,7 @@ namespace QuestEditor_Library
         }
         public void Dispose()
         {
+            damageIndex = null;
             Current.Game?.GetComponent<GameComponent_MapManager>()?.ForgetMap(map);
 #if RIMWORLD_1_7
             if (subscribedEvents != null)
@@ -238,10 +238,28 @@ namespace QuestEditor_Library
                 area.Notify_PawnDespawned(pawn);
             }
         }
+        internal void RegisterThingTrigger(Thing thing, string key, ActionTriggerMode mode, List<CQFAction> actions, bool replace)
+        {
+            triggers ??= new();
+            ThingActionTrigger? trigger = triggers.Find(entry => entry.key == key);
+            if (trigger == null)
+            {
+                trigger = new ThingActionTrigger { key = key, mode = mode, actions = actions.ListFullCopy() };
+                triggers.Add(trigger);
+            }
+            else if (replace)
+            {
+                trigger.actions = actions.ListFullCopy();
+                trigger.mode = mode;
+            }
+            if (!trigger.things.Contains(thing)) trigger.things.Add(thing);
+            damageIndex = null;
+        }
+
         public void Notify_ThingDamaged(Thing thing, DamageInfo dinfo) 
         {
             if (thing is Building building &&
-                this.PawnSpawnDatas_Building.TryGetValue(building,
+                pawnSpawnDatas_Building is { Count: > 0 } && pawnSpawnDatas_Building.TryGetValue(building,
                 out List<PawnSpawnData> list))
             {
                 foreach (PawnSpawnData data in list)
@@ -254,7 +272,21 @@ namespace QuestEditor_Library
                     }
                 }
             }
-            foreach (ThingActionTrigger trigger in this.Triggers.Where(t => t.things.Contains(thing) && t.mode == ActionTriggerMode.Damaged).ToList())
+            if (!HasDamageTriggers) return;
+            List<ThingActionTrigger>? matches = null;
+            if (triggersExposed)
+            {
+                foreach (ThingActionTrigger trigger in triggers)
+                    if (trigger.mode == ActionTriggerMode.Damaged && trigger.things.Contains(thing))
+                        (matches ??= new()).Add(trigger);
+            }
+            else
+            {
+                damageIndex ??= BuildDamageIndex();
+                damageIndex.TryGetValue(thing, out matches);
+            }
+            if (matches == null) return;
+            foreach (ThingActionTrigger trigger in matches)
             {
                 trigger.Trigger(new Dictionary<string, TargetInfo>() 
                 {
@@ -287,6 +319,7 @@ namespace QuestEditor_Library
             Scribe_Collections.Look(ref this.pawnSpawnDatas_Building, "QE_LordJob_DefendAndPatrol_pawnSpawnDatas_Building", LookMode.Reference, LookMode.Deep, ref this.tmpBuildings, ref this.tmpPawnDatas);
             Scribe_Collections.Look(ref this.pawnSpawnDatas_Tick, "QE_LordJob_DefendAndPatrol_pawnSpawnDatas_Tick", LookMode.Deep);
             Scribe_Collections.Look(ref this.triggers, "triggers",LookMode.Deep);
+            if (Scribe.mode == LoadSaveMode.LoadingVars) damageIndex = null;
             Scribe_Collections.Look(ref this.eventAreas, "eventAreas", LookMode.Deep);
             Scribe_Collections.Look(ref this.startCells, "startCells", LookMode.Value,LookMode.Value);
             Scribe_Deep.Look(ref this.background, "background");
@@ -428,6 +461,24 @@ namespace QuestEditor_Library
             return map.GetComponent<MapComponent_CustomMapData>();
         }
 
+        private Dictionary<Thing, List<ThingActionTrigger>> BuildDamageIndex()
+        {
+            Dictionary<Thing, List<ThingActionTrigger>> index = new();
+            foreach (ThingActionTrigger trigger in triggers)
+            {
+                if (trigger.mode != ActionTriggerMode.Damaged) continue;
+                foreach (Thing target in trigger.things)
+                {
+                    if (target == null) continue;
+                    if (!index.TryGetValue(target, out var entries)) index.Add(target, entries = new());
+                    if (entries.Count == 0 || entries[entries.Count - 1] != trigger) entries.Add(trigger);
+                }
+            }
+            return index;
+        }
+
+        private bool triggersExposed;
+        private Dictionary<Thing, List<ThingActionTrigger>>? damageIndex;
         private readonly List<CQFEventArea> eventAreaCheckBuffer = new List<CQFEventArea>();
 #if RIMWORLD_1_7
         private MapEvents? subscribedEvents;

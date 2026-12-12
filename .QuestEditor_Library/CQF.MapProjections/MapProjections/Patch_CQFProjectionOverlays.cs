@@ -6,6 +6,7 @@ using Verse;
 
 namespace QuestEditor_Library;
 
+[HarmonyPatchCategory(CQFMapProjectionsModule.Interaction)]
 [HarmonyPatch(typeof(MapInterface), nameof(MapInterface.MapInterfaceUpdate))]
 public static class Patch_CQFProjectionOverlays
 {

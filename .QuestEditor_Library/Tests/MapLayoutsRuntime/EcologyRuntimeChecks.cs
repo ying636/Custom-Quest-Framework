@@ -88,8 +88,13 @@ public sealed class EcologyRuntimeChecks
         check(plan.Ecology!.Mutable.Where(c => !partCells.Contains(c)).All(c => c.GetTerrain(map) == plan.Ecology.Terrains[c]), "generated ecological terrain matches preview outside POIs");
         check(plan.Ecology.Objects.Where(p => !partCells.Contains(p.Key)).All(p => p.Key.GetThingList(map).Any(t => t.def == p.Value)), "actual plants and rocks match ecological preview outside POIs");
         check(plan.Ecology.Objects.Values.Any(t => t.plant != null) && plan.Ecology.Objects.Values.Any(t => t.building?.isNaturalRock == true), "native ecology creates both vegetation and rock formations");
-        check(map.Biome == selectedBiome && map.Biomes.Count() == 1 && map.Biomes.Single() == selectedBiome
-            && map.GetComponent<MixedBiomeMapComponent>().GetBiomeAt(map.Center) == selectedBiome, "map and per-cell biome reads use selected map ecology");
+        BiomeDef? stored = map.GetComponent<MapComponent_CQFEcology>().Biome;
+        BiomeDef currentBiome = map.Biome;
+        BiomeDef[] all = map.Biomes.ToArray();
+        BiomeDef cellBiome = map.GetComponent<MixedBiomeMapComponent>().GetBiomeAt(map.Center);
+        check(stored == selectedBiome, "ecology component stores the selected biome");
+        check(currentBiome == selectedBiome && all.Length == 1 && all[0] == selectedBiome && cellBiome == selectedBiome,
+            $"map, biome list and cell resolve the selected biome. Expected {selectedBiome}, map {currentBiome}, list {string.Join(",", all.Select(item => item.defName))}, cell {cellBiome}, native {worldBiome}, Odyssey {ModsConfig.OdysseyActive}");
         check(map.TileInfo.PrimaryBiome == worldBiome && otherMap!.Biome == otherBiome, "ecology override leaves world tile and other maps unchanged");
         CQFMapRegionCollection registry = MapComponent_CustomMapData.GetComp(map).Regions;
         check(registry.All.Count(r => r.tags.Contains("EcologyPoint")) == 3 && new[] { "Shore", "RockEdge", "Open" }.All(tag => registry.All.Any(r => r.tags.Contains(tag))), "generated POIs expose output and role tags to later steps");

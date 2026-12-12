@@ -4,6 +4,7 @@ using HarmonyLib;
 
 namespace QuestEditor_Library;
 
+[HarmonyPatchCategory(CQFMapProjectionsModule.Rendering)]
 [HarmonyPatch]
 public static class Patch_CQFProjectionCameraPlusInsets
 {

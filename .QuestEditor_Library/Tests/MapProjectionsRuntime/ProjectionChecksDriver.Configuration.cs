@@ -50,13 +50,15 @@ public sealed partial class ProjectionChecksDriver
                     .Any(patch => patch.PatchMethod.DeclaringType?.Name.StartsWith("Patch_CQFProjection", StringComparison.Ordinal) == true);
             }).ToList();
             int expected = AccessTools.TypeByName("CameraPlus.EdgeUIInsets") == null ? 14 : 15;
-            Check(methods.Count == expected && !methods.Any(method => method.DeclaringType == typeof(UI) && method.Name == "UIToMapPosition"),
-                "projection runtime registers the reduced patch set and uses native screen-to-map conversion");
+            Check(methods.Count == expected && !methods.Any(method => method.DeclaringType == typeof(UI) && method.Name == "UIToMapPosition")
+                && methods.Contains(AccessTools.Method(typeof(UI), nameof(UI.MapToUIPosition))),
+                "projection keeps direct label conversion and native screen-to-map input");
             SetPointer(new Vector2(20f, UI.screenHeight - 20f), EventType.Repaint);
             using (new CQFMapProjectionContext(control, Current.Camera))
                 Check(UI.MouseCell() == IntVec3.Invalid && !UI.MouseMapPosition().InBounds(source!), "native camera conversion preserves both distinct mouse boundary guards");
             Bootstrap.MousePosition = null;
             using CQFMapProjection probe = control.Copy();
+            probe.destination = new CellRect(35, 20, 19, 27);
             probe.ZoomView(0.5f, probe.SourceBounds.CenterCell.ToVector3Shifted());
             Camera nativeCamera = Current.Camera;
             using CQFMapProjectionContext outer = new(probe, nativeCamera);
@@ -66,6 +68,15 @@ public sealed partial class ProjectionChecksDriver
             Check(ReferenceEquals(Find.Camera, inputCamera) && inputCamera.transform.position != beforePan
                 && (inputCamera.transform.position - probe.ToSource(nativeCamera.transform.position)).sqrMagnitude < 0.001f,
                 "a nested view change refreshes the camera already read in the outer projection scope");
+            foreach (IntVec3 cell in new[] { probe.VisibleCells.Min, probe.VisibleCells.CenterCell, probe.VisibleCells.Max })
+            {
+                Vector3 label = cell.ToVector3Shifted();
+                Vector3 screen = nativeCamera.WorldToScreenPoint(probe.ToHost(label)) / Prefs.UIScale;
+                Vector2 expectedPoint = new(screen.x, UI.screenHeight - screen.y);
+                Vector2 actual = label.MapToUIPosition();
+                Check((actual - expectedPoint).sqrMagnitude < 0.01f,
+                    $"projected label aligns after nonuniform scaling, cropping and panning at {cell}: {actual} vs {expectedPoint}");
+            }
         };
         runInput = true;
         while (runInput) yield return null;

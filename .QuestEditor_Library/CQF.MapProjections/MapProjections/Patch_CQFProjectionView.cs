@@ -6,6 +6,7 @@ using Verse;
 
 namespace QuestEditor_Library;
 
+[HarmonyPatchCategory(CQFMapProjectionsModule.Rendering)]
 [HarmonyPatch(typeof(CameraDriver), nameof(CameraDriver.CurrentViewRect), MethodType.Getter)]
 public static class Patch_CQFProjectionView
 {

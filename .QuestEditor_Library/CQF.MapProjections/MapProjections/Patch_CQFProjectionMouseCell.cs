@@ -5,6 +5,7 @@ using Verse;
 
 namespace QuestEditor_Library;
 
+[HarmonyPatchCategory(CQFMapProjectionsModule.Interaction)]
 [HarmonyPatch(typeof(UI), nameof(UI.MouseCell))]
 public static class Patch_CQFProjectionMouseCell
 {

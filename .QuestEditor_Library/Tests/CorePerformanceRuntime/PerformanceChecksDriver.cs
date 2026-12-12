@@ -64,6 +64,7 @@ public sealed partial class PerformanceChecksDriver : MonoBehaviour
         Action<CustomTrap> tickTrap = AccessTools.Method(typeof(CustomTrap), "Tick").CreateDelegate<Action<CustomTrap>>();
         Check(!CQFModuleLoader.IsLoaded("MapProjections") && !CQFModuleLoader.DomainLoaded, "main library workloads require no optional module");
         CheckBehavior(data, traps[0], tickTrap, map);
+        CheckDamage(data, traps[0], traps[1]);
         Map submap = GenerateAnimalCheckMap(map);
         Check(submap.Parent is MapParent_Custom && submap.wildAnimalSpawner.AnimalEcosystemFull,
             "CQF submaps report a full animal ecosystem");
@@ -98,6 +99,8 @@ public sealed partial class PerformanceChecksDriver : MonoBehaviour
 
     private static void CheckCellBiome(Map map)
     {
+        var getter = AccessTools.PropertyGetter(typeof(Map), nameof(Map.Biome));
+        Check(Harmony.GetPatchInfo(getter)?.Postfixes.Count(p => p.owner == "QF_Patch") == 1, "biome getter is patched before the first override");
         MixedBiomeMapComponent mixed = map.MixedBiomeComp;
         MapComponent_CQFEcology ecology = map.GetComponent<MapComponent_CQFEcology>();
         BiomeDef originalBiome = map.Biome;
@@ -105,6 +108,7 @@ public sealed partial class PerformanceChecksDriver : MonoBehaviour
         Check(originalBiome != overrideBiome && !mixed.IsMixedBiome && mixed.GetBiomeAt(map.Center) == originalBiome,
             "non-mixed submap initially resolves its native biome");
         ecology.Biome = overrideBiome;
+        Check(map.Biome == overrideBiome, "first override updates the map biome immediately");
         IEnumerable<BiomeDef> firstBiomeList = map.Biomes;
         Check(firstBiomeList.Single() == overrideBiome, "the overridden map reports one biome");
         ecology.Biome = originalBiome;
@@ -123,6 +127,7 @@ public sealed partial class PerformanceChecksDriver : MonoBehaviour
             Check(mixed.GetBiomeAt(IntVec3.Invalid) == (ModsConfig.OdysseyActive ? null : overrideBiome),
                 "mixed biome out-of-bounds query follows the active DLC rules");
             ecology.Biome = null;
+            Check(Harmony.GetPatchInfo(getter)?.Postfixes.Count(p => p.owner == "QF_Patch") == 1, "repeated overrides do not stack patches");
             Check(mixed.GetBiomeAt(map.Center) == originalBiome && map.Biomes.SequenceEqual(map.TileInfo.Biomes),
                 "removing the override restores the native biome queries");
         }
@@ -132,6 +137,35 @@ public sealed partial class PerformanceChecksDriver : MonoBehaviour
             mixed.biomeGrid = null;
             mixed.secondaryBiome = null;
         }
+    }
+
+    private static void CheckDamage(MapComponent_CustomMapData data, Thing first, Thing second)
+    {
+        CQFAction_AddThingActionTrigger add = new() { key = "CQF_Test_Damage", actions = new() { new PerformanceAction() } };
+        var targets = new Dictionary<string, TargetInfo> { ["CustomThing"] = first };
+        add.RealWork(targets, null!);
+        var triggers = (List<ThingActionTrigger>)AccessTools.Field(typeof(MapComponent_CustomMapData), "triggers").GetValue(data)!;
+        var entry = triggers.Single(t => t.key == add.key);
+        var probe = (PerformanceAction)entry.actions.Single();
+        probe.ExpectedTrap = first;
+        data.Notify_ThingDamaged(first, default);
+        data.Notify_ThingDamaged(second, default);
+        Check(probe.Calls == 1 && probe.CorrectTarget, "damage dispatch registers the first target and excludes unrelated things");
+        targets["CustomThing"] = second;
+        add.RealWork(targets, null!);
+        add.RealWork(targets, null!);
+        probe.ExpectedTrap = second;
+        data.Notify_ThingDamaged(second, default);
+        Check(probe.Calls == 2 && probe.CorrectTarget && entry.things.Count == 2, "later registration invalidates the damage index without duplicates");
+        List<ThingActionTrigger> mutable = data.Triggers;
+        PerformanceAction last = new() { ExpectedTrap = first };
+        ThingActionTrigger next = new() { key = "CQF_Test_Nested", mode = ActionTriggerMode.Damaged, things = new() { first }, actions = new() { last } };
+        mutable.Add(next);
+        probe.Callback = () => mutable.Remove(next);
+        data.Notify_ThingDamaged(first, default);
+        data.Notify_ThingDamaged(first, default);
+        Check(probe.Calls == 4 && last.Calls == 1 && last.CorrectTarget, "mutating trigger membership during damage preserves the current snapshot");
+        mutable.Remove(entry);
     }
 
     private static void CheckBehavior(MapComponent_CustomMapData data, CustomTrap trap, Action<CustomTrap> tickTrap, Map map)

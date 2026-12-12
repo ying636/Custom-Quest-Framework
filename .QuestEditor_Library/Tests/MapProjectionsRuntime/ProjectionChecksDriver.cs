@@ -53,6 +53,9 @@ public sealed partial class ProjectionChecksDriver : MonoBehaviour
         DebugSettings.enableStoryteller = false;
         Find.WindowStack.WindowOfType<LudeonTK.EditWindow_Log>()?.Close();
         host = Find.CurrentMap;
+        HarmonyLib.Harmony projectionOwner = new("CQF.MapProjections");
+        Check(projectionOwner.GetPatchedMethods().Select(method => method.Name).ToHashSet()
+            .SetEquals(new[] { "SaveGame", "get_CurrentMap", "get_Camera" }), "map and camera getters are installed before the first map renders");
         Check(typeof(CQFMapProjection).Assembly.GetName().Name == "CQF.MapProjections"
             && typeof(GameComponent_MapManager).Assembly.GetType(typeof(CQFMapProjection).FullName!) == null,
             "map projection types live only in the optional projection assembly");
@@ -85,6 +88,20 @@ public sealed partial class ProjectionChecksDriver : MonoBehaviour
         yield return null;
         Check(source != null && source != host, "generated independent source map");
         sourceID = source!.uniqueID;
+        CQFMapProjection renderingProbe = new() { id = "CQF_RenderProbe", sourceMap = source, destination = new CellRect(10, 22, 32, 24) };
+        Camera originalCamera = Find.Camera;
+        Camera sourceCamera = renderingProbe.GetInputCamera(originalCamera);
+        for (int i = 0; i < 3; i++)
+        {
+            using (new CQFMapProjectionContext(renderingProbe, originalCamera, sourceCamera))
+                Check(Find.CurrentMap == source && Current.Game.CurrentMap == source && Find.Camera == sourceCamera,
+                    "render enters the source map and camera without interaction patches: " + i);
+            Check(Find.CurrentMap == host && Find.Camera == originalCamera, "render returns to the original map and camera: " + i);
+        }
+        renderingProbe.Dispose();
+        int renderCount = HarmonyLib.AccessTools.TypeByName("CameraPlus.FastUI") != null ? 7 : 6;
+        Check(projectionOwner.GetPatchedMethods().Count() == renderCount && !projectionOwner.GetPatchedMethods().Any(method => method.Name == "UIRootOnGUI"),
+            "display rendering avoids mouse, window and interaction patches");
         foreach (IntVec3 cell in source.AllCells)
         {
             foreach (Thing thing in cell.GetThingList(source).ToList())
@@ -113,6 +130,24 @@ public sealed partial class ProjectionChecksDriver : MonoBehaviour
         GameComponent_MapManager.Instance!.Hibernate(source);
         foreach (object? wait in Frames(3)) yield return wait;
         Check(GameComponent_MapManager.Instance.IsHibernating(source), "source starts as a genuine hibernating map");
+        var holders = GameComponent_CQFProjectionUI.Instance!;
+        holders.AcquireSource(source);
+        holders.AcquireSource(source);
+        holders.ReleaseSource(source);
+        GameComponent_MapManager.Instance.Hibernate(source);
+        Check(holders.IsSourceHeld(source) && !GameComponent_MapManager.Instance.IsHibernateRequested(source),
+            "one remaining source holder blocks hibernation before the next update");
+        foreach (object? wait in Frames(3)) yield return wait;
+        Check(actor.Map == source && !GameComponent_MapManager.Instance.IsHibernating(source), "held source stays active without a visible projection");
+        holders.ReleaseSource(source);
+        Check(!holders.IsSourceHeld(source) && GameComponent_MapManager.Instance.IsHibernateRequested(source),
+            "releasing the last holder restores the initial sleep request");
+        holders.AcquireSource(source);
+        Check(!GameComponent_MapManager.Instance.IsHibernateRequested(source), "acquisition cancels pending hibernation immediately");
+        holders.ReleaseSource(source);
+        GameComponent_MapManager.Instance.Hibernate(source);
+        foreach (object? wait in Frames(3)) yield return wait;
+        Check(GameComponent_MapManager.Instance.IsHibernating(source), "unheld source can hibernate again");
         Current.Game.CurrentMap = host;
         Find.CameraDriver.SetRootPosAndSize(new Vector3(44f, 0f, 34f), 32f);
         host.mapDrawer.RegenerateEverythingNow();
@@ -130,6 +165,7 @@ public sealed partial class ProjectionChecksDriver : MonoBehaviour
         control = component.Add(new CQFMapProjection { id = "CQF_Test_Control", sourceMap = source,
             sourceRect = new CellRect(20, 12, 32, 24), destination = new CellRect(46, 22, 32, 24), mode = CQFMapProjectionMode.Control });
         Check(!GameComponent_MapManager.Instance.IsHibernating(source) && actor.Map == source, "adding a projection wakes source and restores real pawn map indices");
+        Check(projectionOwner.GetPatchedMethods().Count() == renderCount + 8, "control projection installs the eight interaction targets once");
         Check(display.SourceBounds == CellRect.WholeMap(source), "empty source rectangle selects the entire map");
         Check((control.ToSource(control.ToHost(new Vector3(30.5f, 0f, 28.5f))) - new Vector3(30.5f, 0f, 28.5f)).sqrMagnitude < 0.00001f,
             "crop and destination coordinate transforms round trip");
@@ -277,6 +313,26 @@ public sealed partial class ProjectionChecksDriver : MonoBehaviour
             Check(ReferenceEquals(CQFMapProjectionContext.Focused, control) && Find.Selector.IsSelected(actor), "native click selects pawn through cropped control projection");
             Check(ReferenceEquals(CQFMapProjectionContext.HostMap, host) && Current.Game.currentMapIndex == host!.Index,
                 "projected selection keeps the real host map and camera");
+            Patch_CQFProjectionGUI.Prefix(out var activeScope);
+            try
+            {
+                int before = Bootstrap.HitTests;
+                _ = activeScope!.PointerInside;
+                _ = activeScope.PointerInside;
+                Check(Bootstrap.HitTests == before + 1, "two pointer queries in a GUI event share one projection hit test");
+                CQFMapProjectionContext.NotifyViewChanged(control!);
+                _ = activeScope.PointerInside;
+                Check(Bootstrap.HitTests == before + 2, "changing the view invalidates the hit test in the same event");
+            }
+            finally { Patch_CQFProjectionGUI.Finalizer(null, activeScope); }
+            Patch_CQFProjectionGUI.Prefix(out var nextScope);
+            try
+            {
+                int before = Bootstrap.HitTests;
+                _ = nextScope!.PointerInside;
+                Check(Bootstrap.HitTests == before + 1 && ReferenceEquals(activeScope, nextScope), "recycled scopes perform a fresh hit test on the next GUI event");
+            }
+            finally { Patch_CQFProjectionGUI.Finalizer(null, nextScope); }
             IntVec3 destination = new(36, 0, 30);
             Fire(control!, destination.ToVector3Shifted(), EventType.MouseDown, 1);
             Fire(control!, destination.ToVector3Shifted(), EventType.MouseUp, 1);

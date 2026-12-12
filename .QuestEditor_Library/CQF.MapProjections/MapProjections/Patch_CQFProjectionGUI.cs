@@ -6,6 +6,7 @@ using Verse;
 
 namespace QuestEditor_Library;
 
+[HarmonyPatchCategory(CQFMapProjectionsModule.Interaction)]
 [HarmonyPatch(typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootOnGUI))]
 public static class Patch_CQFProjectionGUI
 {
@@ -13,7 +14,7 @@ public static class Patch_CQFProjectionGUI
 
     public static Exception? Finalizer(Exception? __exception, CQFMapProjectionContext? __state)
     {
-        __state?.Dispose();
+        __state?.EndScope();
         return __exception;
     }
 }

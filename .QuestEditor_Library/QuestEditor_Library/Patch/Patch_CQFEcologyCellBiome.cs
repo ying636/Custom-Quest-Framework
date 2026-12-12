@@ -12,7 +12,7 @@ public static class Patch_CQFEcologyCellBiome
 
     public static void Postfix(MixedBiomeMapComponent __instance, IntVec3 cell, ref BiomeDef __result)
     {
-        if (__instance.IsMixedBiome && cell.InBounds(__instance.map) && __instance.map.GetComponent<MapComponent_CQFEcology>()?.Biome is BiomeDef biome) __result = biome;
+        if (__instance.IsMixedBiome && cell.InBounds(__instance.map) && MapComponent_CQFEcology.GetComp(__instance.map)?.Biome is BiomeDef biome) __result = biome;
     }
 }
 #endif

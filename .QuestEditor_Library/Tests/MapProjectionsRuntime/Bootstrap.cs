@@ -34,6 +34,8 @@ public static class Bootstrap
         cameraInput.Patch(AccessTools.Method(typeof(CameraDriver), nameof(CameraDriver.CameraDriverOnGUI)),
             prefix: new HarmonyMethod(typeof(Bootstrap), nameof(ObserveCameraInput)) { priority = Priority.Last });
         Harmony trace = new("local.CQF.MapProjectionChecks.ItemMenus");
+        trace.Patch(AccessTools.Method(typeof(QuestEditor_Library.CQFMapProjection), "Contains"),
+            postfix: new HarmonyMethod(typeof(Bootstrap), nameof(CountHit)));
         trace.Patch(AccessTools.Method(typeof(FloatMenuMap), nameof(FloatMenuMap.DoWindowContents)),
             prefix: new HarmonyMethod(typeof(Bootstrap), nameof(TraceMenu)));
         trace.Patch(AccessTools.Method(typeof(FloatMenuOption), nameof(FloatMenuOption.Chosen)),
@@ -120,6 +122,8 @@ public static class Bootstrap
             ReadoutOffsets.Add(new Vector2(GUI.matrix.m03, GUI.matrix.m13));
     }
 
+    private static void CountHit() => HitTests++;
+
     private static void CountRender(out Waylith.Profiling.FrameProfiler.ScopeHandle __state)
     {
         __state = default;
@@ -138,6 +142,7 @@ public static class Bootstrap
     public static Vector3? HoverPosition;
     public static bool TraceItemMenus;
     public static readonly List<Vector2> ReadoutOffsets = new();
+    public static int HitTests;
     public static bool ProfilerSampling;
     public static int ProfilerRenderCalls;
     public static KeyCode? HeldKey;

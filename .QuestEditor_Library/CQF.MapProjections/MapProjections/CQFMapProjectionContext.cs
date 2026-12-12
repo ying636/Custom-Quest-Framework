@@ -12,20 +12,16 @@ public sealed class CQFMapProjectionContext : IDisposable
 {
     public CQFMapProjectionContext(CQFMapProjection projection, Camera hostCamera, Camera? renderCamera = null)
     {
-        previous = Current;
-        Projection = projection;
-        HostCamera = hostCamera;
-        RenderCamera = renderCamera;
-        AllowsOutsidePointer = Find.Selector.dragBox.active || Find.DesignatorManager.Dragger.Dragging;
-        Current = this;
-        invalidateCameraPlus?.Invoke();
+        if (renderCamera == null) CQFMapProjectionsModule.EnsureInteraction();
+        else CQFMapProjectionsModule.EnsureRendering();
+        Enter(projection, hostCamera, renderCamera);
     }
 
-    public CQFMapProjection Projection { get; }
-    public Camera HostCamera { get; }
-    public Camera? RenderCamera { get; }
+    public CQFMapProjection Projection { get; private set; } = null!;
+    public Camera HostCamera { get; private set; } = null!;
+    public Camera? RenderCamera { get; private set; }
     public Camera? InputCamera => RenderCamera == null ? inputCamera ??= Projection.GetInputCamera(HostCamera) : null;
-    public bool AllowsOutsidePointer { get; }
+    public bool AllowsOutsidePointer { get; private set; }
     public CellRect VisibleCells
     {
         get
@@ -41,8 +37,17 @@ public sealed class CQFMapProjectionContext : IDisposable
     {
         get
         {
-            Ray ray = HostCamera.ScreenPointToRay(UI.MousePositionOnUI * Prefs.UIScale);
-            return Projection.Contains(new Vector3(ray.origin.x, 0f, ray.origin.z));
+            Vector2 position = UI.MousePositionOnUI * Prefs.UIScale;
+            if (pointerKnown && position.Equals(pointerPosition)) return pointerInside;
+            Ray ray = HostCamera.ScreenPointToRay(position);
+            bool inside = Projection.Contains(new Vector3(ray.origin.x, 0f, ray.origin.z));
+            if (guiScope)
+            {
+                pointerPosition = position;
+                pointerInside = inside;
+                pointerKnown = true;
+            }
+            return inside;
         }
     }
     public static CQFMapProjectionContext? Current { get; private set; }
@@ -65,6 +70,7 @@ public sealed class CQFMapProjectionContext : IDisposable
         {
             projection.Validate(host);
             if (!projection.CanControl) throw new InvalidOperationException("[CQF] Cannot control a display-only or disabled map projection.");
+            CQFMapProjectionsModule.EnsureInteraction();
             GameComponent_MapManager.Instance!.Activate(projection.sourceMap!);
         }
         if (ReferenceEquals(Focused, projection) && focusedHost == host) return;
@@ -92,15 +98,60 @@ public sealed class CQFMapProjectionContext : IDisposable
             ReleaseFocus();
             return null;
         }
-        if (canPick && Find.WindowStack.GetWindowAt(UI.MousePositionOnUIInverted) == null)
+        if (canPick)
         {
-            Vector3 mouse = UI.UIToMapPosition(UI.MousePositionOnUI);
-            CQFMapProjection? hit = host.GetComponent<MapComponent_CQFMapProjections>().Projections
-                .LastOrDefault(projection => projection.enabled && projection.Contains(mouse));
-            if (hit != null && hit.CanControl) Focus(host, hit);
-            else if (Focused != null && !Find.Selector.dragBox.active) Focus(host, null);
+            IReadOnlyList<CQFMapProjection> projections = host.GetComponent<MapComponent_CQFMapProjections>().Projections;
+            if (Focused == null && projections.Count == 0) return null;
+            if (Find.WindowStack.GetWindowAt(UI.MousePositionOnUIInverted) == null)
+            {
+                Vector3 mouse = UI.UIToMapPosition(UI.MousePositionOnUI);
+                CQFMapProjection? hit = null;
+                for (int i = projections.Count - 1; i >= 0; i--)
+                {
+                    CQFMapProjection projection = projections[i];
+                    if (!projection.enabled || !projection.Contains(mouse)) continue;
+                    hit = projection;
+                    break;
+                }
+                if (hit != null && hit.CanControl) Focus(host, hit);
+                else if (Focused != null && !Find.Selector.dragBox.active) Focus(host, null);
+            }
         }
-        return Focused == null ? null : new CQFMapProjectionContext(Focused, Find.Camera);
+        return Focused == null ? null : OpenGUI(Focused, Find.Camera);
+    }
+
+    internal static CQFMapProjectionContext OpenGUI(CQFMapProjection projection, Camera camera)
+    {
+        CQFMapProjectionContext? context = spare;
+        spare = null;
+        if (context == null) context = new CQFMapProjectionContext(projection, camera);
+        else context.Enter(projection, camera, null);
+        context.guiScope = true;
+        return context;
+    }
+
+    internal static CQFMapProjectionContext OpenRender(CQFMapProjection projection, Camera host, Camera camera)
+    {
+        CQFMapProjectionContext? context = renderSpare;
+        if (context == null) return new CQFMapProjectionContext(projection, host, camera);
+        renderSpare = null;
+        context.Enter(projection, host, camera);
+        return context;
+    }
+
+    internal void EndScope()
+    {
+        Dispose();
+        if (Current != previous || Projection == null) return;
+        previous = null;
+        Projection = null!;
+        HostCamera = null!;
+        RenderCamera = null;
+        inputCamera = null;
+        pointerKnown = false;
+        if (guiScope) spare ??= this;
+        else renderSpare ??= this;
+        guiScope = false;
     }
 
     public static void Release(CQFMapProjection projection)
@@ -122,9 +173,32 @@ public sealed class CQFMapProjectionContext : IDisposable
 
     public static void NotifyViewChanged(CQFMapProjection projection)
     {
+        CQFMapProjectionContext? input = null;
+        for (var scope = Current; scope != null; scope = scope.previous)
+        {
+            if (scope.Projection != projection) continue;
+            scope.pointerKnown = false;
+            if (scope.inputCamera != null) input ??= scope;
+        }
+        if (input != null) input.inputCamera = projection.GetInputCamera(input.HostCamera);
         if (Current is not { } context || context.Projection != projection) return;
-        if (context.RenderCamera == null) context.inputCamera = projection.GetInputCamera(context.HostCamera);
         invalidateCameraPlus?.Invoke();
+    }
+
+    private void Enter(CQFMapProjection projection, Camera hostCamera, Camera? renderCamera)
+    {
+        previous = Current;
+        Projection = projection;
+        HostCamera = hostCamera;
+        RenderCamera = renderCamera;
+        AllowsOutsidePointer = Find.Selector.dragBox.active || Find.DesignatorManager.Dragger.Dragging;
+        Current = this;
+        try { invalidateCameraPlus?.Invoke(); }
+        catch
+        {
+            Current = previous;
+            throw;
+        }
     }
 
     private static Action? CreateCameraPlusInvalidator()
@@ -171,7 +245,13 @@ public sealed class CQFMapProjectionContext : IDisposable
         }
     }
 
-    private readonly CQFMapProjectionContext? previous;
+    private static CQFMapProjectionContext? spare;
+    private static CQFMapProjectionContext? renderSpare;
+    private CQFMapProjectionContext? previous;
+    private bool guiScope;
+    private bool pointerKnown;
+    private bool pointerInside;
+    private Vector2 pointerPosition;
     private Camera? inputCamera;
     private static readonly Action? invalidateCameraPlus = CreateCameraPlusInvalidator();
     private static Map? focusedHost;

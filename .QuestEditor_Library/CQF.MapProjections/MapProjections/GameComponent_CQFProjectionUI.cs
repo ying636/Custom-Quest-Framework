@@ -68,19 +68,17 @@ public sealed class GameComponent_CQFProjectionUI : GameComponent, IDisposable
 
     public override void GameComponentUpdate()
     {
-        if (disposed || Current.ProgramState != ProgramState.Playing) return;
-        if (Session != null)
-        {
-            if (CQFMapProjectionContext.HostMap != Session.Host || Session.Host.Disposed || Session.Draft.sourceMap?.Disposed == true) Session.Cancel();
-            else Find.TickManager.Pause();
-        }
-        foreach (Map source in sourceUsers.Keys.ToArray())
-            if (!source.Disposed) GameComponent_MapManager.Instance?.Activate(source);
+        if (disposed || Session is not { } session || Current.ProgramState != ProgramState.Playing) return;
+        if (CQFMapProjectionContext.HostMap != session.Host || session.Host.Disposed || session.Draft.sourceMap?.Disposed == true) session.Cancel();
+        else Find.TickManager.Pause();
     }
 
     public override void GameComponentOnGUI()
     {
-        if (disposed || Current.ProgramState != ProgramState.Playing || !WorldRendererUtility.DrawingMap
+        if (disposed || (Session == null && !CQFMapProjectionsModule.InteractionInstalled) || Current.ProgramState != ProgramState.Playing) return;
+        bool repaint = Event.current.type == EventType.Repaint;
+        if (!repaint && Session == null && (!ShowControls || CQFMapProjectionContext.Focused == null)) return;
+        if (!WorldRendererUtility.DrawingMap
             || CQFMapProjectionContext.HostMap is not { } host || Find.ScreenshotModeHandler.Active) return;
         if (Session is { } session)
         {
@@ -89,15 +87,18 @@ public sealed class GameComponent_CQFProjectionUI : GameComponent, IDisposable
             return;
         }
         if (Find.WindowStack.AnyWindowAbsorbingAllInput) return;
-        DrawViewportFrames(host);
+        if (repaint) DrawViewportFrames(host);
         if (ShowControls && CQFMapProjectionContext.Focused is { } focused)
         {
             using CQFUIScope scope = new(UI.screenWidth, UI.screenHeight);
-            Rect status = new(UI.screenWidth - 342f, 94f, 330f, 28f);
-            Text.Anchor = TextAnchor.MiddleRight;
-            Widgets.Label(status, "CQF_MP_Playing".Translate(focused.DisplayName));
-            TooltipHandler.TipRegion(status, (focused.CanZoom ? "CQF_MP_NavigateTip" : "CQF_MP_NavigateLockedTip").Translate());
-            Text.Anchor = TextAnchor.UpperLeft;
+            if (repaint)
+            {
+                Rect status = new(UI.screenWidth - 342f, 94f, 330f, 28f);
+                Text.Anchor = TextAnchor.MiddleRight;
+                Widgets.Label(status, "CQF_MP_Playing".Translate(focused.DisplayName));
+                TooltipHandler.TipRegion(status, (focused.CanZoom ? "CQF_MP_NavigateTip" : "CQF_MP_NavigateLockedTip").Translate());
+                Text.Anchor = TextAnchor.UpperLeft;
+            }
             if (CQFUIStyle.ButtonText(new Rect(UI.screenWidth - 162f, 126f, 150f, 32f), "CQF_MP_ReturnHost".Translate()))
                 CQFMapProjectionContext.ReturnToHost();
             if (CQFUIStyle.ButtonText(new Rect(UI.screenWidth - 320f, 126f, 150f, 32f), "CQF_MP_ResetView".Translate()))
@@ -150,7 +151,8 @@ public sealed class GameComponent_CQFProjectionUI : GameComponent, IDisposable
             if (!projection.CanControl) continue;
             camera ??= CQFMapProjectionContext.Current?.HostCamera ?? Current.Camera;
             Rect rect = projection.ScreenRect(camera);
-            if (CQFMapProjectionContext.Focused != projection && !Mouse.IsOver(rect)) continue;
+            bool hovered = Mouse.IsOver(rect);
+            if (CQFMapProjectionContext.Focused != projection && !hovered) continue;
             Color previous = GUI.color;
             try
             {
@@ -158,7 +160,8 @@ public sealed class GameComponent_CQFProjectionUI : GameComponent, IDisposable
                 Widgets.DrawBox(rect, 1);
             }
             finally { GUI.color = previous; }
-            TooltipHandler.TipRegion(rect, (projection.CanZoom ? "CQF_MP_NavigateTip" : "CQF_MP_NavigateLockedTip").Translate());
+            if (hovered || DebugViewSettings.drawTooltipEdges)
+                TooltipHandler.TipRegion(rect, (projection.CanZoom ? "CQF_MP_NavigateTip" : "CQF_MP_NavigateLockedTip").Translate());
         }
     }
 

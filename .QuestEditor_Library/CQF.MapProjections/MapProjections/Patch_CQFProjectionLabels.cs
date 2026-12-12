@@ -6,6 +6,7 @@ using Verse;
 
 namespace QuestEditor_Library;
 
+[HarmonyPatchCategory(CQFMapProjectionsModule.Rendering)]
 [HarmonyPatch(typeof(UI), nameof(UI.MapToUIPosition))]
 public static class Patch_CQFProjectionLabels
 {

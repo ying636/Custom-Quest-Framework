@@ -16,11 +16,12 @@ internal sealed class CQFCinematicJobBinding : IDisposable
         this.result = result;
         pendingJob = job;
         pending.Add(job, this);
+        Interlocked.Increment(ref pendingCount);
     }
 
     public static void AttachDriver(Job job, JobDriver driver)
     {
-        if (!pending.TryGetValue(job, out CQFCinematicJobBinding? binding) || binding.disposed) return;
+        if (Volatile.Read(ref pendingCount) == 0 || !pending.TryGetValue(job, out CQFCinematicJobBinding? binding) || binding.disposed) return;
         binding.ReleasePending();
         driver.AddFinishAction(binding.OnFinished);
     }
@@ -28,8 +29,8 @@ internal sealed class CQFCinematicJobBinding : IDisposable
     public void ReleasePending()
     {
         if (pendingJob == null) return;
-        if (pending.TryGetValue(pendingJob, out CQFCinematicJobBinding? binding) && ReferenceEquals(binding, this))
-            pending.Remove(pendingJob);
+        if (pending.TryGetValue(pendingJob, out CQFCinematicJobBinding? binding) && ReferenceEquals(binding, this) && pending.Remove(pendingJob))
+            Interlocked.Decrement(ref pendingCount);
         pendingJob = null;
     }
 
@@ -50,5 +51,6 @@ internal sealed class CQFCinematicJobBinding : IDisposable
     private readonly CQFCinematicStepState result;
     private Job? pendingJob;
     private bool disposed;
+    private static int pendingCount;
     private static readonly ConditionalWeakTable<Job, CQFCinematicJobBinding> pending = new();
 }

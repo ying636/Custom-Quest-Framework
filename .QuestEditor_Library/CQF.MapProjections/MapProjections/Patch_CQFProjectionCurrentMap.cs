@@ -11,7 +11,7 @@ public static class Patch_CQFProjectionCurrentMap
 {
     public static void Postfix(Game __instance, ref Map __result)
     {
-        if (ReferenceEquals(__instance, Current.Game) && CQFMapProjectionContext.Current is { } context)
+        if (CQFMapProjectionContext.Current is { } context && ReferenceEquals(__instance, Current.Game))
             __result = context.Projection.sourceMap!;
     }
 }

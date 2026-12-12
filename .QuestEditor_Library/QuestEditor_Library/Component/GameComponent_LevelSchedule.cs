@@ -71,14 +71,13 @@ namespace QuestEditor_Library
         public override void GameComponentTick()
         {
             base.GameComponentTick();
-            if (this.schedules_CD.Any())
+            if (schedules_CD.Count == 0) return;
+            bool expired = false;
+            foreach (LevelSchedule schedule in schedules_CD)
             {
-                foreach (var s in schedules_CD)
-                {
-                    s.CD--;
-                }
-                this.schedules_CD.RemoveAll(s => s.CD <= 0);
+                if (--schedule.CD <= 0) expired = true;
             }
+            if (expired) schedules_CD.RemoveAll(static schedule => schedule.CD <= 0);
         }
         public override void ExposeData()
         {

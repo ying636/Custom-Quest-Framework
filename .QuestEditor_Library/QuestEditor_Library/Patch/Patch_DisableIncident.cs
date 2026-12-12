@@ -15,18 +15,22 @@ namespace QuestEditor_Library
         [HarmonyPrefix]
         public static bool prefix(IncidentWorker __instance, ref bool __result, IncidentParms parms)
         {
-            if (parms.target is Map paused && GameComponent_MapManager.Instance is { } manager &&
-                (manager.IsHibernating(paused) || manager.IsHibernateRequested(paused)))
+            if (parms.target is not Map map) return true;
+            if (GameComponent_MapManager.Instance is { } manager &&
+                (manager.IsHibernating(map) || manager.IsHibernateRequested(map)))
             {
                 __result = false;
                 return false;
             }
-            if (parms.target is Map map && map.Parent is MapParent_Custom parent && (__instance.def.tags == null || !__instance.def.tags.Exists(t => parent.tags.Contains(t) || (parent.mapDataDef is CustomMapDataDef def && def.tags.Contains(t)))))
+            if (map.Parent is not MapParent_Custom parent) return true;
+            if (__instance.def.tags is { } tags)
             {
-                __result = false;
-                return false;
+                foreach (string tag in tags)
+                    if (parent.tags.Contains(tag) || parent.mapDataDef is { } def && def.tags.Contains(tag))
+                        return true;
             }
-            return true;
+            __result = false;
+            return false;
         }
     }
 }
