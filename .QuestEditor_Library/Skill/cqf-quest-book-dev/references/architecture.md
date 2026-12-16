@@ -260,9 +260,11 @@ QuestBookDef
 
 ## 12. 代码位置
 
+节点画布 `QuestBookNodeCanvas` 位于主库的 `QuestBook/Editor/`。编辑窗口位于可选编辑器程序集。
+
 - 定义对象：`.QuestEditor_Library/QuestEditor_Library/QuestBook/Def/`
 - 目标子类：`.QuestEditor_Library/QuestEditor_Library/QuestBook/Objective/`
 - 运行时：`.QuestEditor_Library/QuestEditor_Library/QuestBook/QuestBookRuntime.cs`、`Runtime/`
 - 行为：`.QuestEditor_Library/QuestEditor_Library/QuestBook/Action/`
-- 编辑器：`.QuestEditor_Library/QuestEditor_Library/QuestBook/Editor/`
+- 编辑器：`.QuestEditor_Library/CQF.Editor/QuestBook/Editor/`
 - 任务书窗口：`.QuestEditor_Library/QuestEditor_Library/QuestBook/`

@@ -16,6 +16,59 @@ RimWorld 1.7 的 `CQFCompositeMapDef` 负责生成一组独立的 CQF 子地图�
 
 独立演示 Mod `HaiLuan.CQFLargeCityDemo` 提供 `CQF_CompositeCity`，包含五张 96×96 地表地图和一张 72×72 地下地图。启用演示后，在开发者菜单选择「CQF → 复合地图 → 大城市」，在来源地图上选择空地放置入口。在中央广场的组织演练告示牌上选择「开始组织演练」，仓库小队和地下小队分别通过街区边界和通道到广场换队。
 
+## 无缝边缘（1.7）
+
+使用独立的 `CQF.SeamlessMaps.dll`。在子 Mod 的 `LoadFolders.xml` 中为 1.7 添加以下条目，目录必须存在。仅用 XML 启用无缝边也需声明。修改后重启游戏。
+
+```xml
+<li RequiresCQFModule="SeamlessMaps">1.7/SeamlessMaps</li>
+```
+
+CQF 在 `1.7/Optional/SeamlessMaps/` 提供程序集、通行 JobDef 和翻译。没有子 Mod 请求且设置中未强制加载时，主库不加载这部分内容。模块不依赖 MapProjections 或 Domain。多个模块可以分别声明，也可使用 `RequiresCQFModule="MapProjections,SeamlessMaps"`。
+
+引用扩展方法或绘制接口的子 Mod DLL 放在需求目录根部，编译时同时引用 CQF 主库和无缝模块。普通入口程序集避免提前引用模块类型。Poolcore 的独立绘制项目为 `.Poolcore/SeamlessMaps/Poolcore.SeamlessMaps.csproj`，构建该项目可联带构建普通主库。框架项目为 `.QuestEditor_Library/CQF.SeamlessMaps/CQF.SeamlessMaps.csproj`，可用 `CoreAssembly` 指定已构建的主库。
+
+在需要衔接的 `edges` 成员中启用 `seamless`。默认关闭，`portals` 不支持。东西边按 Z 对齐，南北边按 X 对齐。两端可有不同的起点和地图尺寸。示例把 A 的西边接到 B 的东边，区段长度为 16 格。
+
+```xml
+<edges>
+  <li>
+    <from>A</from>
+    <to>B</to>
+    <fromEdge>West</fromEdge>
+    <toEdge>East</toEdge>
+    <fromStart>24</fromStart>
+    <toStart>12</toStart>
+    <length>16</length>
+    <seamless>true</seamless>
+    <seamlessInset>8</seamlessInset>
+  </li>
+</edges>
+```
+
+- 征召后右键点边界外，按实际点击格继续行走。点边界格时，进入邻图后向内走 `seamlessInset` 格，默认 1，最小 0，最大限制在对边前一格。`twoWay` 默认开启。代码可调用 `GameComponent_MapManager.Instance.TryOrderSeamlessCrossing(pawn, click)`，传入当前地图坐标。
+- 管理器在下次游戏画面更新前交接人物，保留征召状态和绘制位置。选中的人物或当前区域唯一的自由殖民者跨图时，镜头保留缩放并按连接偏移平移。首次登记无缝边时才创建运行对象和安装补丁。进入无缝区域后再回普通地图，补丁仍在，但不再逐个改写人物的剔除格。仅对跨边后绘制位置尚在图外的人物，在计算剔除期间临时修正，结束时恢复。补丁范围见[高频入口清单](../../cqf-overview/references/high-frequency-patches.md)。
+- 当前地图的绘制层通过 `GetSeamlessEdges(map)` 获取有向连接。`edge.Target` 为邻图，邻图格加 `edge.Offset` 得到当前地图坐标。按需调用 `edge.DrawColonists(view)`，其中 `view` 为以当前地图 X、Z 为轴的可见矩形。休眠邻图不唤醒。多条边指向同一地图时，由场景裁切重复区域。如果绘制层已遍历邻图人物，可为每人选择一条连接，调用 `edge.DrawColonist(pawn, pawn.DrawPos, view)` 复用原始位置，避免重复遍历。
+- 子 Mod 负责边界外地表、地图裁切和遮挡。连接本身不会拍摄邻图或复制建筑、地形。可参考 Poolcore 的 `Defs/MistLoop.xml` 和 `MapDrawLayer_MistLoop`，其中相对的两条双向连接实现左右回环。普通边缘和传送点沿用既有通行方式。
+
+## 从世界地图进入复合地图站点
+
+在任务的 `QuestNode_Sequence.nodes` 里加入独立的 `QuestNode_GenerateCompositeSite`。它生成 `CQF_CompositeSite` 世界物件，商队在世界地图选择进入，第一次抵达时才生成整组地图。队伍从 `CQFCompositeMapDef.entry` 区域的 `entryCell` 进入，组内继续按 Def 的边界和传送点通行。
+
+```xml
+<li Class="QuestEditor_Library.QuestNode_GenerateCompositeSite">
+  <compositeMap>MyMod_Station</compositeMap>
+  <distance>10~20</distance>
+  <storeAs>station</storeAs>
+  <reenterable>true</reenterable>
+</li>
+```
+
+- `compositeMap` 引用已有的 `CQFCompositeMapDef`。`tile` 可选，填任务 Slate 的地块键时在指定空地块创建，例如 `<tile>$siteTile</tile>`。留空时按 `distance` 搜索可用地块。
+- `storeAs` 保存站点对象供后续任务节点使用。站点存在且地图尚未生成时，地图数据等待商队抵达。
+- 只要有殖民者、阻止回收的 Pawn 或正在通行的队员，站点保留整组地图。队伍经入口区重新组成商队后，空站点的整组地图可以回收。`reenterable` 默认为 `true`，保留世界站点供以后重新生成。填 `false` 时，整组回收后站点也会移除。
+- `siteIconPath` 和 `expandingIconPath` 可选，分别用于世界地图的普通图标和放大图标。在任务节点里可从已加载 Mod 的纹理中搜索并预览，XML 仍使用没有扩展名的纹理路径。
+
 ## 由入口创建复合地图
 
 在起始入口的 ThingDef 使用 `QuestEditor_Library.CustomMapEntrance_Composite`。这个入口支持普通地图 Def 和随机地图池。首次生成的地图是入口所管理布局组的首个成员。来源地图已属于某个复合实例时，新组通过来源区域接入该实例。

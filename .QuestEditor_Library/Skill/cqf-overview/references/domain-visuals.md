@@ -12,6 +12,16 @@ CQF 可选 Domain 模块提供基础地面扩散、幕墙升起/闭合、进入�
 
 反展开转场期间屏幕边缘暂不补绘，避免旧领域的边缘颜色盖在全屏特效上。读档期间只有领域运行对象已初始化才允许补绘。地图外没有真实领地，争夺中的边缘不能用旧直线归属延伸到地图外。
 
+### 对抗全景（1.7）
+
+两方及多方共用一层远雾。CQF 从实际领地分区读取地图边缘一圈的格子，沿周长混合各方的 `contestColor`，并让领域特征随离岸距离衰减。贴边占领、保护区和战线变化使用同一份归属信息更新。地图外围的权重仅供渲染。
+
+子 Mod 可以覆盖 `DomainWorker.DrawContestPanorama(DomainPanoramaDraw)`，提交自己的浅水、骨岸或雾层。平面材质可调用 `draw.DrawPlane`，自有网格可调用 `draw.Configure` 后自行提交。两种入口都为材质提供 `_CQF_PanoramaState` 和 `_CQF_PanoramaField`。引入 `CQF_DomainPanoramaField.glsl` 后可调用 `cqfPanoramaWeight`，最后两个参数是距岸渐隐起点和终点，单位为格。通用远雾先在队列 1885 绘制，子 Mod 的远景层可放在其上。没有自定义绘制的领域使用通用远雾和边缘色。
+
+普通展开沿用地图全景。对抗时由共享全景接管背景，剩下一方时在退出交接中恢复幸存领域自己的全景配置。
+
+专属全景可以让近地面的材质延续到地图外，再随距离降低反差和细节。血海在队列 2907 绘制连续水面，从地图内的水纹过渡到远处暗涌。骨地在靠近边缘的位置让碎骨跨过边界，向远处过渡到稀疏骨滩。`cqfPanoramaBankPoint` 返回最近的岸点，`cqfPanoramaClaim` 提供沿岸混合权重。两者可结合有符号的距岸值绘制跨过边缘的过渡。
+
 转场首次获取演出许可、准备画面及启动实时时钟只发生在 `Draw` 的有效地图重绘入口；`BindOpening`、`Bind`、`BeginReturn` 和 `Update` 不能提前启动时钟。1.7 的 `Event.current` 可能在 Update 中仍保留上一帧 Repaint，仅判断事件类型不能证明当前正在绘制。缺少地图或模板时，加载事件只负责准备与休眠，结束后重新排队展开，再在普通更新中创建转场，避免加载等待消耗入场动画。模板命中仍直接复用，领域自己的 Shader 算法保持不变。延迟首帧及模板缺失的原生回归见 `Tests/DomainContestRuntime/CounterTransitionTimingChecks.cs`。
 
 普通基础领域的 DomainMaterialTransition 在准备首帧将已闭合的世界半径投影到屏幕 `_Radius/_Height`，进入 Shader 将该椭圆覆盖作为原有圆形扩张的下限，避免展开物件收回后短暂露出原地形；只对进入路径启用，返回仍使用原遮盖过程。`-cqfclosingcarrychecks` 的实机夹具检查最初六帧、目的地地形就绪、锁释放及返回休眠，原生截图供逐帧查看。
@@ -60,7 +70,7 @@ surface 可以完全省略，纯地形与建筑领域不需要虚构一份材质
 
 大小领域的外部罩子分别保留自己的真实半径。DomainDef.OpeningRadius 优先读取 visuals.radius，无 visuals 时读取 openingRadius（默认 12）；血海的预览、捕获、底盘、幕墙、选区、配对距离与外部载体统一使用该值，不再固定为 12。地面与幕墙仍使用原材质，人物和内部地图尺寸不随之缩放。完全包围时，domainContactFront 平滑改为围绕小领域的闭合接触环，保留小领域内部，避免半径差使小罩子整块消失；普通相交沿用原接触场。罩子、双方通用平面与接触带共用此算法，血海维护同算法的独立 Shader include，普通未融合展开保持原效果。
 
-原地图的接触动画由 `DomainFusionVisuals` 统一绘制两种平面及公共接缝，使用 `_SurfaceClash` 控制侵蚀、接触波纹和压力偏移。`DomainOpening_Fusion` 必须使用 RealtimeOnly，不能只播放屏幕转场。两侧罩子持续绘制，通过 `DomainFusionState` 提供同一世界坐标场的互补遮罩，只侵蚀交叠区域；未配对时参数为零，原展开效果保持。对抗后两个外部建筑调用同一 DomainContest 的绘制器，保留罩子并继续侵蚀。禁止通过淡出整个罩子替代融合。
+原地图的两方接触动画由 `DomainFusionVisuals` 绘制两种平面及公共接缝，使用 `_SurfaceClash` 控制侵蚀、接触波纹和压力偏移。`DomainOpening_Fusion` 必须使用 RealtimeOnly，不能只播放屏幕转场。两侧罩子持续绘制，通过 `DomainFusionState` 提供同一世界坐标场的互补遮罩，只侵蚀交叠区域；未配对时参数为零，原展开效果保持。三方同开时，`_FusionState.w=2` 提供三个实际展开圆。各自的地面与罩子按同一个世界坐标规则裁剪，低处只画一层公共底盘，避免交叠区露出原地图地表。适配专属融合边缘时，三方模式使用公共分区，原两方专属接触带只用于两方。对抗后两个外部建筑调用同一 DomainContest 的绘制器，保留罩子并继续侵蚀。禁止通过淡出整个罩子替代融合。
 
 基础领域 1.7 使用 `CQF_BasicDomainTerrain`，不再生成 Soil / PavedTile 网格。`DomainWorker_Basic` 和 `SectionLayer_BasicDomainTerrain` 以通用灰白平面材质绘制真实特殊地形，零肥力、可行走。原版地形层不重复绘制，接缝邻格交给 SectionLayer_DomainContest。就绪检测通过 `TerrainLayerType` 检查实际提交的专用地形层，不能等待被禁用的原版层。未提供地形名称与描述，中英文均保留同名占位符。
 

@@ -102,6 +102,8 @@ XML 根类型使用 `QuestEditor_Library.DomainDef`。字段大小写和类型�
 
 新 Def 使用所属 Mod 的前缀。显示文本使用用户给定文本，没有文本时使用同名占位符；Def 原文为英语，中文放入 `Languages/ChineseSimplified (简体中文)/DefInjected/QuestEditor_Library.DomainDef`，不创建英文 DefInjected。DLL / UI 文本使用 Key 与中英 Keyed 翻译。
 
+正式领域省略 `preload` 或显式设为 `true`。单独展开需要同 Def 的空闲领域地图，反展开需要地形模板，进入对抗还需要按实际尺寸准备的战场。新游戏或读档后，框架会准备独立地图、模板和同尺寸对抗缓存。施放前可分别通过 `HasAvailable`、`HasTerrainTemplate` 和战场查询核对各自的准备状态。首次进入未缓存尺寸的混合战场或池中的空闲地图已用完时，仍会按需生成。
+
 现有配置文件为 `D:\Game\Steam\steamapps\common\RimWorld\Mods\寂屋邪祭\Defs\DomainDefs\RSH_BloodSeaDomain.xml`，内容如下；这些引用属于寂屋邪祭：
 
 ```xml
