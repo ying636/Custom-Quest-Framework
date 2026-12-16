@@ -90,7 +90,7 @@ Quests/Pawn/<defName>.xml
 
 ## 实体本
 
-地图连续制作流程见 `cqf-overview/references/cinematic-authoring.md`。实体本的模板与方案可以调整常用参数后直接放置生成点，之后加入演出演员或记录移动；放置不触发正式生成。受损、摧毁触发必须关联同格建筑，导出保留建筑与生成配置的关联。类型切换列出将删除的专属设置并确认，兼容公共字段保留；XML 复制同时保存派生到达方式。
+地图连续制作流程见 [地图演出制作](../../cqf-overview/references/cinematic-authoring.md)。实体本的模板与方案可以调整常用参数后直接放置生成点，之后加入演出演员或记录移动；放置不触发正式生成。受损、摧毁触发必须关联同格建筑，导出保留建筑与生成配置的关联。类型切换列出将删除的专属设置并确认，兼容公共字段保留；XML 复制同时保存派生到达方式。
 
 - 可选编辑器的 `EntityBook/CQFEntityBookCatalog` 汇总 `ComplexPawnDef`、当前地图刷怪器/战利品箱/建筑与定时方案、当前编辑地图生成方案和明确收录的方案；`GameComponent_EntityBook` 当前任务的已生成记录作为后备，即使原方案已消费或未收录也能定位并选用。只按传入任务过滤对象，`null` 表示无任务，不自动改成地图任务。
 - 地图工具分类增加 `Designator_CQFEntityBook`；生成数据窗口可收录当前方案，生成列表可从实体本选用；主窗口提供搜索、类别、来源状态、预览、成员选择、定位和跳转实体编辑器。普通目标读取字段与演出演员接入实体本；写入数据库的键名、分组名称等字面字段不提供实体选择。
@@ -297,16 +297,17 @@ XML 的 `duty` 字段保留显式配置；未填写时保持 null，不在构造
 3. `PawnModData_DutyMap`
    某个 ComplexPawnDef 自带职责图，在 `OnPawnSpawned` 中为该 pawn 绑定。
 
-普通 `PawnSpawnData.MakePawns` 把 pawn 加入 `LordJob_ComplexCustom` 后，会显式调用 `ApplyDefaultDutyMap`。`PawnSpawnData_ComplexPawn.Spawn` 当前只调用 `lord.AddPawn`，不会主动应用复杂 Lord 的默认 DutyMap。
+普通 `PawnSpawnData.MakePawns` 和 `PawnSpawnData_ComplexPawn.Spawn` 把 pawn 加入 `LordJob_ComplexCustom` 后，都会显式调用 `ApplyDefaultDutyMap`。MetaLord 的具体子 Lord 也继承此类型；其成员加入通知只在 Pawn 尚无有效 DutyMap 时应用默认图，跨层交接保留已有个人状态。
 
 因此：
 
 - 普通 PawnSpawnData 可以继承复杂 Lord 的默认图。
-- ComplexPawnDef 若要稳定获得职责图，应配置 `PawnModData_DutyMap`，或在生成后显式调用设置职责图的 action/API。
-- 仅给 `PawnSpawnData_ComplexPawn` 设置 `lordDataName`，不能假设它会继承 Lord 默认图。
+- ComplexPawnDef 可以继承目标复杂 Lord 的默认职责图；其 `PawnModData_DutyMap` 在放置后仍可覆盖该默认值。
 - 如果其他调用方先应用 Lord 默认图，PawnMod 的 DutyMap 在 `NotifyPawnSpawned` 阶段仍可能覆盖它；设计多入口配置时必须明确最终来源。
 
 `GameComponent_ComplexDuty.SetDutyMap` 会调用 `LordJob_ComplexCustom.EnsureForPawn`。如果 pawn 已属于其他 LordJob，该 Lord 会被直接切换到 `LordJob_ComplexCustom`，从而影响 Lord 内其他 pawn。不要在不确认群组影响时给已有普通 Lord 中的单个 pawn设置 DutyMap。
+
+`MultLevelLordJobBase` 已继承 `LordJob_ComplexCustom`，不会被此入口替换。多层配置和组织归属见 [meta-lord.md](meta-lord.md)。
 
 ## 扩展流程
 
@@ -335,7 +336,7 @@ XML 的 `duty` 字段保留显式配置；未填写时保持 null，不在构造
 - `ApplyToPawn` 注册地图组件状态，导致预览污染运行时。
 - 认为唯一实体会生成多个相同副本。
 - 认为 `ActionAfterGeneration` 时 pawn 已经 Spawned。
-- 认为 `PawnSpawnData_ComplexPawn` 加入复杂 Lord 后会自动应用 Lord 默认 DutyMap。
+- 忽略生成后 PawnMod 的 DutyMap 可以覆盖 Lord 默认图。
 - 只保存 `BodyPartDef`，无法区分左右或重复身体部位。
 - 新格式同时写平铺字段和 `modDatas`，造成迁移语义不清。
 - 给一个已有普通 Lord 的 pawn 设置 DutyMap，却没有评估整个 LordJob 被替换的影响。

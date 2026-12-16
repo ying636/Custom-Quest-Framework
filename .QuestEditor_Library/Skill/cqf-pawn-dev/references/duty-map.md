@@ -234,6 +234,8 @@ Dictionary<Pawn, CustomDutyMap>
 
 `GetRuntime(pawn)` 在不存在时创建空运行时，并回写 pawn 引用。它不是纯查询；不要用它判断“是否已经绑定职责图”。应继续检查 `runtime.dutyMap`。
 
+`TryGetRuntime(pawn)` 只查询现有运行时，不创建空对象。职责 Tick 和 MetaLord 成员绑定用它避免给没有职责图的 Pawn 建立空记录。
+
 存档：
 
 - Pawn 使用 Reference。
@@ -271,7 +273,7 @@ Dictionary<Pawn, CustomDutyMap>
 `EnsureForPawn` 行为：
 
 - Pawn 无 Map 时返回 null。
-- Pawn 已属于 `LordJob_ComplexCustom` 时复用。
+- Pawn 已属于 `LordJob_ComplexCustom` 或其派生类时复用，包括 `MultLevelLordJobBase` 和 `LordJob_MetaLord`。
 - Pawn 已属于其他 LordJob 时，直接把整个 Lord 的 Job 替换为 `LordJob_ComplexCustom`。
 - Pawn 无 Lord 时新建复杂 Lord 并加入 Pawn。
 
@@ -478,7 +480,7 @@ runtime.RecordTarget("RepairTarget", target);
 - `JobGiver_Patrol`：读取 `LordJob_Custom` 的 route 数据。
 - `JobGiver_Wait`：优先按 targetKey 读取数据库；未配置目标时读取当前简单 Lord 的等待路线位置。此路径仍由 PawnSpawnData 生成，属于现有行为。
 - `JobGiver_ExitSubMapAndExitMap`：先找子地图出口，再找地图边缘。
-- `JobGiver_MoveToNewLevel`：处理多层级 Lord 移动请求。
+- `JobGiver_MoveToNewLevel`：查询 MetaLord 的有效请求，发放 `CQF_MetaLordMove`；完整交接、路径与请求生命周期见 [meta-lord.md](meta-lord.md)。
 
 ### 职责图巡逻
 
