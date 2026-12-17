@@ -19,6 +19,9 @@ namespace QuestEditor_Library
 #if RIMWORLD_1_7
         public CustomMapBackgroundData BackgroundForDrawing => this.backgroundPreview ?? this.background;
 
+        public void RegisterPassage(CQFAction_MapPassage passage) =>
+            (passages ??= new CQFMapPassageIndex()).Register(map, passage);
+
         public void SetBackgroundPreview(CustomMapBackgroundData? preview)
         {
             bool drewEdges = this.BackgroundForDrawing?.enableTerrainEdges == true;
@@ -179,6 +182,9 @@ namespace QuestEditor_Library
             {
                 this.CheckEventAreas();
             }
+#if RIMWORLD_1_7
+            passages?.Tick(map!);
+#endif
         }
         public void AddOrReplaceEventArea(CQFEventArea area, bool replaceExisting = true)
         {
@@ -324,6 +330,10 @@ namespace QuestEditor_Library
             Scribe_Collections.Look(ref this.startCells, "startCells", LookMode.Value,LookMode.Value);
             Scribe_Deep.Look(ref this.background, "background");
             Scribe_Deep.Look(ref this.regions, "CQF_MapRegions");
+#if RIMWORLD_1_7
+            Scribe_Deep.Look(ref passages, "CQF_MapPassages");
+            if (Scribe.mode == LoadSaveMode.PostLoadInit) passages?.Restore(map);
+#endif
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 this.EventAreas.RemoveAll(a => a == null || a.key.NullOrEmpty());
@@ -350,6 +360,7 @@ namespace QuestEditor_Library
             if (thing is Pawn pawn)
             {
                 if (map.Parent is CQFCompositeMapParent) manager?.NotifyCompositeEdgeSpawned(pawn, map);
+                passages?.Spawned(pawn);
                 Notify_PawnSpawned(pawn);
             }
         }
@@ -358,7 +369,11 @@ namespace QuestEditor_Library
             GameComponent_MapManager? manager = GameComponent_MapManager.Instance;
             manager?.NotifyMapActivity(map);
             if (thing is CQFMapPortal) manager?.InvalidateCrossMapRoutes();
-            if (thing is Pawn pawn) Notify_PawnDespawned(pawn);
+            if (thing is Pawn pawn)
+            {
+                passages?.Despawned(pawn);
+                Notify_PawnDespawned(pawn);
+            }
         }
 #endif
         private void SpawnScheduledPawns(PawnDataWithPosAndTime schedule)
@@ -481,6 +496,7 @@ namespace QuestEditor_Library
         private Dictionary<Thing, List<ThingActionTrigger>>? damageIndex;
         private readonly List<CQFEventArea> eventAreaCheckBuffer = new List<CQFEventArea>();
 #if RIMWORLD_1_7
+        private CQFMapPassageIndex? passages;
         private MapEvents? subscribedEvents;
 #endif
     }

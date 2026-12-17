@@ -16,6 +16,34 @@ RimWorld 1.7 的 `CQFCompositeMapDef` 负责生成一组独立的 CQF 子地图�
 
 独立演示 Mod `HaiLuan.CQFLargeCityDemo` 提供 `CQF_CompositeCity`，包含五张 96×96 地表地图和一张 72×72 地下地图。启用演示后，在开发者菜单选择「CQF → 复合地图 → 大城市」，在来源地图上选择空地放置入口。在中央广场的组织演练告示牌上选择「开始组织演练」，仓库小队和地下小队分别通过街区边界和通道到广场换队。
 
+## 区域自动通行（1.7）
+
+让玩家控制的殖民者走进任意形状的区域后自动换图。先在来源地图涂出 `Demo_Departure`，在同一复合地图实例的目标成员涂出 `Demo_Landing`。目标成员的 `mapKey` 设为 `Demo_Cave`。将以下动作放在来源地图 `CustomMapDataDef` 的区域生成动作之后。
+
+```xml
+<generationActions>
+  <li>
+    <pos>(10,0,10)</pos>
+    <actions>
+      <li Class="QuestEditor_Library.CQFAction_MapPassage">
+        <regionKey>Demo_Departure</regionKey>
+        <destination>Demo_Cave</destination>
+        <arrivalRegion>Demo_Landing</arrivalRegion>
+      </li>
+    </actions>
+  </li>
+</generationActions>
+```
+
+- `pos` 给生成动作提供来源地图。通行范围取自 `regionKey` 对应的全部格子，注册时区域必须已存在且唯一。同图多个入口不得共用格子。地图没有入口时不会执行通行检查。
+- `lookup` 默认为 `MapKey`，也可用 `MapTemplate` 按地图模板 defName 查找，或用 `RegionId` 指定成员 id。目标必须已登记且能唯一定位，休眠成员会自动唤醒。
+- `arrivalRegion` 按区域格子顺序取首个可站立且没有其他角色的格子。需要指定目标地图的绝对坐标时，将这一行换成 `<arrival>(20,0,16)</arrival>`。指定格被占用时会在半径 4 格内寻找落点。没有可用落点时角色留在原图。
+- `requireUnfogged` 默认为 true，入口格揭雾后才允许进入。`focus` 默认为 true，仅当玩家正在查看来源地图时切换镜头。通行本身不添加路标或浮字。
+- `conditions` 接受 DialogCondition 列表，全部通过后才解析目的地。失败时显示该条件提供的原因。`actions` 接受 CQFAction 列表，抵达后执行。两处的 `Trigger` 指向角色，`Source` 保留出发格，`Map` 和 `Position` 在检查条件时指向出发格，在抵达后指向落点。
+- 双向通行需要在另一张地图登记返程入口。角色抵达、生成或读档时若已在入口内，须先走出再进入才会触发。条件未通过时也需要重新进入。注册数据随存档保存，读档时按区域重建格子索引。
+
+动态副本可继承 `CQFAction_MapPassage`，按需重写 `CanEnter`、`ResolveDestination` 和 `OnArrived`。完成路面生成后将实际格子写入 `MapComponent_CustomMapData.Regions`，再调用该组件的 `RegisterPassage`。在 `ResolveDestination` 中可按副本进度首次创建目标地图并返回地图与落点。
+
 ## 无缝边缘（1.7）
 
 使用独立的 `CQF.SeamlessMaps.dll`。在子 Mod 的 `LoadFolders.xml` 中为 1.7 添加以下条目，目录必须存在。仅用 XML 启用无缝边也需声明。修改后重启游戏。

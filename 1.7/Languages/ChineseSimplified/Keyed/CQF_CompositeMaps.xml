@@ -11,5 +11,6 @@
   <CQF_Composite_EntryMap>{0}（入口地图）</CQF_Composite_EntryMap>
   <CQF_Composite_EntranceButton>{0} · 入口地图：{1}</CQF_Composite_EntranceButton>
   <CQFAction_ShowMapTitle>行为：地图入场文字</CQFAction_ShowMapTitle>
+  <CQFAction_MapPassage>CQFAction_MapPassage</CQFAction_MapPassage>
   <CQF_EntranceTitleText>入场文字</CQF_EntranceTitleText>
 </LanguageData>

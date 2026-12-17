@@ -11,5 +11,6 @@
   <CQF_Composite_EntryMap>{0} (entry map)</CQF_Composite_EntryMap>
   <CQF_Composite_EntranceButton>{0} · Entry: {1}</CQF_Composite_EntranceButton>
   <CQFAction_ShowMapTitle>Action: show map title</CQFAction_ShowMapTitle>
+  <CQFAction_MapPassage>CQFAction_MapPassage</CQFAction_MapPassage>
   <CQF_EntranceTitleText>Entrance text</CQF_EntranceTitleText>
 </LanguageData>
