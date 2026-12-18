@@ -309,6 +309,10 @@ namespace QuestEditor_Library
         {
             XElement result = base.SaveToXElement(nodeName);
             result.Add(new XElement("targetKey", this.targetKey));
+            if (!this.needSpawned)
+            {
+                result.Add(new XElement("needSpawned", this.needSpawned));
+            }
             return result;
         }
 

@@ -507,6 +507,10 @@ namespace QuestEditor_Library
         {
             XElement result = base.SaveToXElement(nodeName);
             result.Add(CQFSerialization.SaveList(this.coreTags, "coreTags"));
+            if (this.invert)
+            {
+                result.Add(new XElement("invert", this.invert));
+            }
             return result;
         }
 

@@ -427,7 +427,7 @@ namespace QuestEditor_Library
         public override XElement SaveToXElement(string nodeName)
         {
             XElement result = base.SaveToXElement(nodeName);
-            result.Add(CQFSerialization.SaveList_Saveable(this.conditions, "condition"));
+            result.Add(CQFSerialization.SaveList_Saveable(this.conditions, nameof(conditions)));
             return result;
         }
 
@@ -458,7 +458,7 @@ namespace QuestEditor_Library
         public override XElement SaveToXElement(string nodeName)
         {
             XElement result = base.SaveToXElement(nodeName);
-            result.Add(CQFSerialization.SaveList_Saveable(this.conditions, "condition"));
+            result.Add(CQFSerialization.SaveList_Saveable(this.conditions, nameof(conditions)));
             return result;
         }
 

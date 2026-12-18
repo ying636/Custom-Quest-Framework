@@ -14,9 +14,36 @@ internal static class Program
             prefs.SetValue(null, RuntimeHelpers.GetUninitializedObject(prefs.FieldType));
             Regions(); SurfaceLayers(); Selection(); Placement(); Roads(); Algorithms();
             EcologyChecks.Run(Check, Reject);
+            ConditionXml();
             Console.WriteLine("COMPLETE " + passed); return 0;
         }
         catch (Exception exception) { Console.WriteLine(exception); return 1; }
+    }
+
+    private static void ConditionXml()
+    {
+        var content = (ModContentPack)RuntimeHelpers.GetUninitializedObject(typeof(ModContentPack));
+        content.assemblies = new ModAssemblyHandler(content);
+        content.assemblies.loadedAssemblies.Add(typeof(DialogCondition).Assembly);
+        LoadedModManager.RunningModsListForReading.Add(content);
+        GenTypes.ClearCache();
+        foreach (bool enabled in new[] { false, true })
+        {
+            var group = new DialogCondition_GroupExists { targetKey = "CQF_Group", needSpawned = enabled };
+            Check(group.Copy() is DialogCondition_GroupExists copy && copy.targetKey == group.targetKey && copy.needSpawned == enabled,
+                $"group condition XML copy preserves needSpawned={enabled}");
+            var tag = new ZoneCondition_CoreTag { coreTags = { "CQF_Core" }, invert = enabled };
+            Check(tag.Copy() is ZoneCondition_CoreTag read && read.coreTags.SequenceEqual(tag.coreTags) && read.invert == enabled,
+                $"zone condition XML copy preserves invert={enabled}");
+        }
+
+        var any = new WorldCondition_Or { conditions = { new WorldCondition(), new WorldCondition_Reversal { condition = new WorldCondition() } } };
+        var all = new WorldCondition_And { conditions = { any } };
+        var document = new XmlDocument();
+        document.LoadXml(all.SaveToXElement("li").ToString());
+        var loaded = DirectXmlToObject.ObjectFromXml<WorldCondition>(document.DocumentElement!, false);
+        Check(loaded is WorldCondition_And { conditions: [WorldCondition_Or { conditions: [WorldCondition, WorldCondition_Reversal { condition: not null }] }] },
+            "world condition XML preserves nested AND, OR and reversal children");
     }
 
     private static void Regions()
