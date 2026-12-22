@@ -16,6 +16,7 @@ internal sealed class Window_CQFGroupBook : Window
             .OrderBy(group => group.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
         this.filtered = this.entries;
+        this.modFilter = new CQFModFilter<GroupDataDef>(this.entries);
     }
 
     public override Vector2 InitialSize => new Vector2(Mathf.Min(760f, UI.screenWidth - 48f),
@@ -29,16 +30,12 @@ internal sealed class Window_CQFGroupBook : Window
         Text.Font = GameFont.Small;
         float searchWidth = inRect.width - (this.selected == null ? 42f : 0f);
         Widgets.Label(new Rect(0f, 40f, 82f, 28f), "CQF_SignalBook_Search".Translate());
-        string query = Widgets.TextField(new Rect(87f, 38f, searchWidth - 87f, 28f), this.search);
+        Rect searchRect = this.modFilter.Draw(new Rect(87f, 38f, searchWidth - 87f, 28f), true, this.RefreshFilter);
+        string query = Widgets.TextField(searchRect, this.search);
         if (query != this.search)
         {
             this.search = query;
-            string text = query.Trim();
-            this.filtered = text.Length == 0 ? this.entries : this.entries.Where(group =>
-                group.defName.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                group.DisplayName.IndexOf(text, StringComparison.CurrentCultureIgnoreCase) >= 0 ||
-                group.lord.groupTags.Any(tag => tag.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
-            this.scroll = Vector2.zero;
+            this.RefreshFilter();
         }
         if (this.selected == null && CQFUIStyle.ButtonImage(new Rect(inRect.width - 32f, 38f, 28f, 28f), TexButton.Plus))
         {
@@ -82,6 +79,17 @@ internal sealed class Window_CQFGroupBook : Window
         }
     }
 
+    private void RefreshFilter()
+    {
+        string text = this.search.Trim();
+        this.filtered = this.entries.Where(this.modFilter.Matches).Where(group => text.Length == 0 ||
+            group.defName.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0 ||
+            group.DisplayName.IndexOf(text, StringComparison.CurrentCultureIgnoreCase) >= 0 ||
+            group.lord.groupTags.Any(tag => tag.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
+        this.scroll = Vector2.zero;
+    }
+
+    private readonly CQFModFilter<GroupDataDef> modFilter;
     private readonly Action<GroupDataDef>? selected;
     private readonly List<GroupDataDef> entries;
     private List<GroupDataDef> filtered;

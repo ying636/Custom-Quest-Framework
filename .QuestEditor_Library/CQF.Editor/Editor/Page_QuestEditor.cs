@@ -509,8 +509,7 @@ namespace QuestEditor_Library
 
         private static void OpenQuestNodeSelect(Action<Type> acceptAction)
         {
-            Dictionary<string, Func<Type, bool>> typeFilters = Page_QuestEditor.MakeQuestNodeModFilters();
-            Find.WindowStack.Add(new Dialog_Select<Type>(new TextSelectDrawer<Type>(Page_QuestEditor.UseableNodes, Page_QuestEditor.GetQuestNodeLabel, acceptAction, null, Page_QuestEditor.GetQuestNodeTip, null, t => t.Name, null, typeFilters, null), "Select".Translate()));
+            Find.WindowStack.Add(new Dialog_Select<Type>(new TextSelectDrawer<Type>(Page_QuestEditor.UseableNodes, Page_QuestEditor.GetQuestNodeLabel, acceptAction, null, Page_QuestEditor.GetQuestNodeTip, null, t => t.Name), "Select".Translate()));
         }
 
         private static string GetQuestNodeLabel(Type type)
@@ -521,36 +520,6 @@ namespace QuestEditor_Library
         private static string GetQuestNodeTip(Type type)
         {
             return (type.Name + "_Tip").CanTranslate() ? (type.Name + "_Tip").Translate() : "";
-        }
-
-        private static Dictionary<string, Func<Type, bool>> MakeQuestNodeModFilters()
-        {
-            Dictionary<string, Func<Type, bool>> result = new Dictionary<string, Func<Type, bool>>();
-            List<string> modNames = Page_QuestEditor.UseableNodes
-                .Select(Page_QuestEditor.QuestNodeModFilterName)
-                .Distinct()
-                .OrderBy(name => name == CQFModName ? 0 : name == VanillaModName ? 1 : 2)
-                .ThenBy(name => name)
-                .ToList();
-            foreach (string modName in modNames)
-            {
-                string capturedName = modName;
-                result[capturedName] = type => Page_QuestEditor.QuestNodeModFilterName(type) == capturedName;
-            }
-            return result;
-        }
-
-        private static string QuestNodeModFilterName(Type type)
-        {
-            if (type.Assembly == typeof(QuestNode).Assembly)
-            {
-                return VanillaModName;
-            }
-            if (ModTypeUtility.IsCQFType(type))
-            {
-                return CQFModName;
-            }
-            return ModTypeUtility.GetModName(type);
         }
 
         private void DrawButtonToOtherTools(Rect inRect)
@@ -569,15 +538,11 @@ namespace QuestEditor_Library
             }
             if (Page_QuestEditor.DrawToolButton(NextToolRect(), loadQuestIcon, "LoadQuest"))
             {
-                List<FloatMenuOption> options = new List<FloatMenuOption>();
-                DefDatabase<QuestScriptDef>.AllDefsListForReading.ForEach((x) =>
-               options.Add(new FloatMenuOption(x.defName,() =>
-               {
-                   this.CurQuestData = x;
-                   Page_QuestEditor.buffers["GenerationChance"] = (100f *x.rootSelectionWeight).ToString();
-               }))
-                );
-                Find.WindowStack.Add(new FloatMenu(options));
+                CQFEditorTools.DrawFloatMenu(DefDatabase<QuestScriptDef>.AllDefsListForReading, quest =>
+                {
+                    this.CurQuestData = quest;
+                    Page_QuestEditor.buffers["GenerationChance"] = (100f * quest.rootSelectionWeight).ToString();
+                }, quest => quest.defName);
             }
             if (Page_QuestEditor.DrawToolButton(NextToolRect(), ruleCreaterIcon, "RuleCreater"))
             {
@@ -777,8 +742,6 @@ namespace QuestEditor_Library
         public static readonly Texture2D mainMapDefEditorIcon = ContentFinder<Texture2D>.Get("UI/QuestEditor/MainMapDefEditor", true);
         public static readonly Texture2D generateNodeTextIcon = ContentFinder<Texture2D>.Get("UI/QuestEditor/GenerateNodeText", true);
         public static readonly Texture2D groupEditorIcon = ContentFinder<Texture2D>.Get("UI/QuestEditor/GroupEditor", true);
-        private static readonly string CQFModName = "CQF_QuestNodeCategory_CQF".Translate().ToString();
-        private static readonly string VanillaModName = "CQF_QuestNodeCategory_Vanilla".Translate().ToString();
     }
 
 }

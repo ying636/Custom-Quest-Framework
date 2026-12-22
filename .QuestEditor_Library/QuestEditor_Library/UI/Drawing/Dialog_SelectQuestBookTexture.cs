@@ -18,6 +18,8 @@ namespace QuestEditor_Library
             this.Texture = path.NullOrEmpty() ? null : ContentFinder<Texture2D>.Get(path, false);
         }
 
+        internal ModContentPack? SourceMod { get; private set; }
+
         public static void OpenSelect(Action<string> selectAction, string titleKey)
         {
             List<QuestBookTextureEntry> entries = MakeEntries();
@@ -83,7 +85,7 @@ namespace QuestEditor_Library
 
         private static List<QuestBookTextureEntry> MakeThingEntries()
         {
-            return DefDatabase<ThingDef>.AllDefsListForReading.Where(def => def.category != ThingCategory.Pawn && def.category != ThingCategory.Mote && def.mote == null && def.projectile == null && def.skyfaller == null && def.pawnFlyer == null && def.gas == null && def.filth == null).Select(def => new { def, path = GetThingTexturePath(def) }).Where(item => !item.path.NullOrEmpty()).Select(item => new QuestBookTextureEntry(item.def.LabelCap, item.path, item.def.building != null ? BuildingCategory : item.def.category == ThingCategory.Item ? ItemCategory : OtherCategory)).ToList();
+            return DefDatabase<ThingDef>.AllDefsListForReading.Where(def => def.category != ThingCategory.Pawn && def.category != ThingCategory.Mote && def.mote == null && def.projectile == null && def.skyfaller == null && def.pawnFlyer == null && def.gas == null && def.filth == null).Select(def => new { def, path = GetThingTexturePath(def) }).Where(item => !item.path.NullOrEmpty()).Select(item => new QuestBookTextureEntry(item.def.LabelCap, item.path, item.def.building != null ? BuildingCategory : item.def.category == ThingCategory.Item ? ItemCategory : OtherCategory) { SourceMod = item.def.modContentPack }).ToList();
         }
 
         private static List<QuestBookTextureEntry> MakePawnEntries()
@@ -128,7 +130,7 @@ namespace QuestEditor_Library
                         continue;
                     }
 
-                    result.Add(new QuestBookTextureEntry(pawnLabel + " - " + directionKey.Translate(), texturePath, EntityCategory));
+                    result.Add(new QuestBookTextureEntry(pawnLabel + " - " + directionKey.Translate(), texturePath, EntityCategory) { SourceMod = mod });
                 }
             }
 
@@ -137,7 +139,7 @@ namespace QuestEditor_Library
 
         private static List<QuestBookTextureEntry> MakeTerrainEntries()
         {
-            return DefDatabase<TerrainDef>.AllDefsListForReading.Where(def => !def.texturePath.NullOrEmpty() && ContentFinder<Texture2D>.Get(def.texturePath, false) != null).Select(def => new QuestBookTextureEntry(def.LabelCap, def.texturePath, FloorCategory)).ToList();
+            return DefDatabase<TerrainDef>.AllDefsListForReading.Where(def => !def.texturePath.NullOrEmpty() && ContentFinder<Texture2D>.Get(def.texturePath, false) != null).Select(def => new QuestBookTextureEntry(def.LabelCap, def.texturePath, FloorCategory) { SourceMod = def.modContentPack }).ToList();
         }
 
         private static string GetDirectionKey(string fileName)

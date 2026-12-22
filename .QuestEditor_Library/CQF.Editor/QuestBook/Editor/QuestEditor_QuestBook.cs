@@ -69,16 +69,15 @@ namespace QuestEditor_Library
         {
             if (CQFUIStyle.ButtonText(new Rect(5f, 42f, 100f, 30f), "CQF_QuestBook_Load".Translate()))
             {
-                List<FloatMenuOption> options = DefDatabase<QuestBookDef>.AllDefsListForReading
-                    .Select(def => new FloatMenuOption(def.defName, () =>
+                List<QuestBookDef> books = DefDatabase<QuestBookDef>.AllDefsListForReading;
+                if (books.Any())
+                {
+                    CQFEditorTools.DrawFloatMenu(books, def =>
                     {
                         curDef = this.CopyDefinition(def);
                         PrepareEditableText(curDef);
                         nodeCanvas.ResetView();
-                    })).ToList();
-                if (options.Any())
-                {
-                    Find.WindowStack.Add(new FloatMenu(options));
+                    }, def => def.defName);
                 }
                 else
                 {

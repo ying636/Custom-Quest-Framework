@@ -44,9 +44,8 @@ public sealed class CQFAction_TrapMechanism : CQFAction_Target
             {
                 new FloatMenuOption("CQF_TrapDefaultProgram".Translate(), () => this.program = null)
             };
-            foreach (CQFTrapProgramDef program in DefDatabase<CQFTrapProgramDef>.AllDefsListForReading)
-                options.Add(new FloatMenuOption(program.LabelCap, () => this.program = program));
-            Find.WindowStack.Add(new FloatMenu(options));
+            CQFEditorTools.DrawFloatMenu(DefDatabase<CQFTrapProgramDef>.AllDefsListForReading,
+                program => this.program = program, program => program.LabelCap, options);
         }
         y += 32f;
     }

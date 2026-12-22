@@ -950,9 +950,7 @@ namespace QuestEditor_Library
 
         private void OpenThinkNodeTypeSelect(Action<Type> acceptAction)
         {
-            List<string> typeFilterOrder = this.MakeThinkNodeModFilterOrder();
-            Dictionary<string, Func<Type, bool>> typeFilters = this.MakeThinkNodeModFilters(typeFilterOrder);
-            Find.WindowStack.Add(new Dialog_Select<Type>(new TextSelectDrawer<Type>(this.ThinkNodeTypes, this.ThinkNodeTypeLabel, acceptAction, null, this.ThinkNodeTypeTip, type => this.ThinkNodeTypePriority(type), type => type.Name, null, typeFilters, null), "CQF_DutySelectThinkNode".Translate()));
+            Find.WindowStack.Add(new Dialog_Select<Type>(new TextSelectDrawer<Type>(this.ThinkNodeTypes, this.ThinkNodeTypeLabel, acceptAction, null, this.ThinkNodeTypeTip, type => this.ThinkNodeTypePriority(type), type => type.Name), "CQF_DutySelectThinkNode".Translate()));
         }
 
         private ThinkNode MakeThinkNode(Type type)
@@ -1107,27 +1105,6 @@ namespace QuestEditor_Library
                 return -50;
             }
             return 0;
-        }
-
-        private Dictionary<string, Func<Type, bool>> MakeThinkNodeModFilters(List<string> modNames)
-        {
-            Dictionary<string, Func<Type, bool>> result = new Dictionary<string, Func<Type, bool>>();
-            foreach (string modName in modNames)
-            {
-                string capturedName = modName;
-                result[capturedName] = type => this.ThinkNodeModName(type) == capturedName;
-            }
-            return result;
-        }
-
-        private List<string> MakeThinkNodeModFilterOrder()
-        {
-            return this.ThinkNodeTypes
-                .Select(type => this.ThinkNodeModName(type))
-                .Distinct()
-                .OrderBy(name => this.ThinkNodeTypes.Any(type => this.ThinkNodeModName(type) == name && ModTypeUtility.IsCQFType(type)) ? 0 : name == VanillaModName ? 1 : 2)
-                .ThenBy(name => name)
-                .ToList();
         }
 
         private string ThinkNodeModName(Type type)

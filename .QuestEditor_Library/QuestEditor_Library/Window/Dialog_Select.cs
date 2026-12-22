@@ -13,6 +13,7 @@ namespace QuestEditor_Library
         public Dialog_Select(SelectDrawer<T> drawer, string title)
         {
             this.drawer = drawer;
+            this.modFilter = new CQFModFilter<T>(drawer.SourceItems);
             this.title = title;
             this.forceCatchAcceptAndCancelEventEvenIfUnfocused = true;
             this.closeOnAccept = false;
@@ -64,15 +65,16 @@ namespace QuestEditor_Library
 
         private float DrawTypeFilter(float y, float width, float selectWidth)
         {
+            Rect rect = new Rect(this.GetCenteredX(selectWidth, width), y, selectWidth, TypeFilterHeight);
+            rect = this.modFilter.Draw(rect, !this.drawer.types.NullOrEmpty(), this.UpdateTs);
             if (this.drawer.types.NullOrEmpty())
             {
-                return y;
+                return this.modFilter.Visible ? y + TypeFilterSpacing : y;
             }
 
             string selectedTypeText = this.selectedType?.type ?? "CQF_DialogSelectAllTypes".Translate().ToString();
-            Rect rect = new Rect(this.GetCenteredX(selectWidth, width), y, selectWidth, TypeFilterHeight);
-            Text.Font = GameFont.Medium;
-            if (CQFUIStyle.ButtonText(rect, "CQF_DialogSelectType".Translate(selectedTypeText),
+            Text.Font = this.modFilter.Visible ? GameFont.Small : GameFont.Medium;
+            if (CQFUIStyle.ButtonText(rect, "CQF_DialogSelectType".Translate(selectedTypeText).ToString().Truncate(rect.width - 12f),
                     false,true,true,TextAnchor.MiddleCenter))
             {
                 Find.WindowStack.Add(new FloatMenu(this.GetTypeFilterOptions()));
@@ -154,6 +156,10 @@ namespace QuestEditor_Library
 
         private bool MatchesSearch(T t)
         {
+            if (!this.modFilter.Matches(t))
+            {
+                return false;
+            }
             if (this.terms == "")
             {
                 return true;
@@ -188,6 +194,7 @@ namespace QuestEditor_Library
         public Vector2 pos = Vector2.zero;
         public float height;
 
+        private readonly CQFModFilter<T> modFilter;
         private const float DialogMargin = 10f;
         private const float RowHeight = 25f;
         private const float RowSpacing = 30f;
@@ -218,6 +225,7 @@ namespace QuestEditor_Library
             this.typeTips = typeTips;
         }
 
+        internal IEnumerable<T> SourceItems => this.sourceTs;
         public Rect? VisibleRect { get; set; }
         protected List<Rect> ItemRects => this.itemRects;
         protected float LayoutHeight { get; set; }

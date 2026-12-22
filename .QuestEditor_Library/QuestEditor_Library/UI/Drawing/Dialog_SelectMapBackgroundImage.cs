@@ -18,7 +18,7 @@ namespace QuestEditor_Library
             this.closeOnClickedOutside = false;
             this.doCloseX = true;
             this.images = this.LoadImages();
-            this.modNames = this.images.Select(x => x.modName).Distinct().OrderBy(x => x).ToList();
+            this.modFilter = new CQFModFilter<MapBackgroundImageResource>(this.images, image => (image.packageId, image.modName));
             this.filteredImages = this.images;
         }
 
@@ -30,27 +30,10 @@ namespace QuestEditor_Library
             Text.Font = GameFont.Medium;
             Widgets.Label(new Rect(0f, 0f, Mathf.Max(0f, inRect.width - 30f), 35f), "MapBackgroundImage_Title".Translate());
             Text.Font = GameFont.Small;
-            Widgets.Label(new Rect(0f, 40f, 80f, 25f), "MapBackgroundImage_Mod".Translate());
-            if (CQFUIStyle.ButtonText(new Rect(85f, 40f, Mathf.Max(40f, Mathf.Min(260f, inRect.width - 85f)), 25f), this.selectedMod.NullOrEmpty() ? "MapBackgroundImage_All".Translate() : this.selectedMod, false))
-            {
-                List<FloatMenuOption> options = new List<FloatMenuOption>
-                {
-                    new FloatMenuOption("MapBackgroundImage_All".Translate(), () =>
-                    {
-                        this.selectedMod = string.Empty;
-                        this.UpdateFilteredImages();
-                    })
-                };
-                this.modNames.ForEach(x => options.Add(new FloatMenuOption(x, () =>
-                {
-                    this.selectedMod = x;
-                    this.UpdateFilteredImages();
-                })));
-                Find.WindowStack.Add(new FloatMenu(options));
-            }
+            this.modFilter.Draw(new Rect(0f, 40f, Mathf.Min(345f, inRect.width), 25f), false, this.UpdateFilteredImages);
 
             float searchY = inRect.width < 760f ? 75f : 40f;
-            float searchX = inRect.width < 760f ? 0f : 360f;
+            float searchX = !this.modFilter.Visible || inRect.width < 760f ? 0f : 360f;
             Widgets.Label(new Rect(searchX, searchY, 60f, 25f), "MapBackgroundImage_Search".Translate());
             string text = Widgets.TextField(new Rect(searchX + 65f, searchY, Mathf.Max(40f, inRect.width - searchX - 65f), 25f), this.searchTerm);
             if (text != this.searchTerm)
@@ -135,15 +118,14 @@ namespace QuestEditor_Library
 
         private void UpdateFilteredImages()
         {
-            this.filteredImages = this.images.Where(x => (this.selectedMod.NullOrEmpty() || x.modName == this.selectedMod) && (this.searchTerm.NullOrEmpty() || x.path.IndexOf(this.searchTerm, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
+            this.filteredImages = this.images.Where(x => this.modFilter.Matches(x) && (this.searchTerm.NullOrEmpty() || x.path.IndexOf(this.searchTerm, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
         }
 
         private readonly Action<string> selectAction;
         private readonly string currentPath;
         private readonly List<MapBackgroundImageResource> images;
-        private readonly List<string> modNames;
+        private readonly CQFModFilter<MapBackgroundImageResource> modFilter;
         private List<MapBackgroundImageResource> filteredImages;
-        private string selectedMod = string.Empty;
         private string searchTerm = string.Empty;
         private Vector2 scrollPosition;
         private float contentHeight;

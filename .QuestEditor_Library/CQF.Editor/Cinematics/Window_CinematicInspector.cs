@@ -350,12 +350,12 @@ public sealed class Window_CinematicInspector : Window
     private void OpenImagePicker(Action<string> accept)
     {
         var images = LoadedModManager.RunningModsListForReading.SelectMany(mod => mod.GetContentHolder<Texture2D>().contentList
-                .Select(item => (Path: item.Key, Texture: item.Value, Mod: mod.Name)))
+                .Select(item => (Path: item.Key, Texture: item.Value, Mod: mod)))
             .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase).Select(group => group.Last()).OrderBy(item => item.Path).ToList();
-        Find.WindowStack.Add(new Dialog_Select<(string Path, Texture2D Texture, string Mod)>(
-            new LabeledTextureSelectDrawer<(string Path, Texture2D Texture, string Mod)>(images, item => item.Texture,
-                item => Path.GetFileName(item.Path), item => accept(item.Path), getTip: item => item.Mod + "\n" + item.Path,
-                getRawText: item => item.Path + " " + item.Mod), "CQF_Cinematic_ChooseImage".Translate()));
+        Find.WindowStack.Add(new Dialog_Select<(string Path, Texture2D Texture, ModContentPack Mod)>(
+            new LabeledTextureSelectDrawer<(string Path, Texture2D Texture, ModContentPack Mod)>(images, item => item.Texture,
+                item => Path.GetFileName(item.Path), item => accept(item.Path), getTip: item => item.Mod.Name + "\n" + item.Path,
+                getRawText: item => item.Path + " " + item.Mod.Name), "CQF_Cinematic_ChooseImage".Translate()));
     }
 
     private void OpenDefPicker(Type type, Action<Def> accept, string title)

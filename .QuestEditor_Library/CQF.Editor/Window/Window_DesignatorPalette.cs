@@ -23,6 +23,13 @@ namespace QuestEditor_Library
         {
             this.designator = designator;
             this.allItems = allItems.ToList();
+            this.modFilter = typeof(T) == typeof(DesignatorThingSelection)
+                ? new CQFModFilter<T>(this.allItems, item =>
+                {
+                    var mod = ((DesignatorThingSelection)(object)item).Thing.modContentPack;
+                    return (mod?.PackageIdPlayerFacing, mod?.Name);
+                })
+                : new CQFModFilter<T>(this.allItems);
             this.recentItems = recentItems;
             this.getLabel = getLabel;
             this.drawIcon = drawIcon;
@@ -144,10 +151,11 @@ namespace QuestEditor_Library
             }
             y += SearchHeight + SectionGap;
 
-            if (this.categoryFilters != null && this.categoryFilters.Count > 0)
+            bool hasCategories = this.categoryFilters != null && this.categoryFilters.Count > 0;
+            Rect categoryRect = this.modFilter.Draw(new Rect(0f, y, contentWidth, CategoryHeight), hasCategories, this.RefreshFilteredItems);
+            if (hasCategories)
             {
                 using CQFUIScope categoryScope = new CQFUIScope(contentWidth);
-                Rect categoryRect = new Rect(0f, y, contentWidth, CategoryHeight);
                 string categoryLabel = "CQF_DialogSelectType".Translate(
                     this.selectedCategory ?? "CQF_DialogSelectAllTypes".Translate().ToString());
                 if (CQFUIStyle.ButtonText(categoryRect, categoryLabel.Truncate(categoryRect.width - 12f)))
@@ -160,7 +168,7 @@ namespace QuestEditor_Library
                             this.RefreshFilteredItems();
                         })
                     };
-                    foreach (string category in this.categoryFilters.Keys)
+                    foreach (string category in this.categoryFilters!.Keys)
                     {
                         options.Add(new FloatMenuOption(category, () =>
                         {
@@ -171,6 +179,9 @@ namespace QuestEditor_Library
                     Find.WindowStack.Add(new FloatMenu(options));
                 }
                 TooltipHandler.TipRegion(categoryRect, categoryLabel);
+            }
+            if (hasCategories || this.modFilter.Visible)
+            {
                 y += CategoryHeight + SectionGap;
             }
 
@@ -259,7 +270,7 @@ namespace QuestEditor_Library
 
         private void RefreshFilteredItems()
         {
-            IEnumerable<T> items = this.allItems;
+            IEnumerable<T> items = this.modFilter.Visible ? this.allItems.Where(this.modFilter.Matches) : this.allItems;
             if (this.selectedCategory != null && this.categoryFilters != null
                 && this.categoryFilters.TryGetValue(this.selectedCategory, out Func<T, bool>? filter))
             {
@@ -318,6 +329,7 @@ namespace QuestEditor_Library
         private const float ToolbarWidth = 20f;
 
         private readonly Designator designator;
+        private readonly CQFModFilter<T> modFilter;
         private readonly List<T> allItems;
         private readonly IReadOnlyList<T> recentItems;
         private readonly Func<T, string> getLabel;

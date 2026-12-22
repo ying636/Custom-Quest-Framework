@@ -13,6 +13,7 @@ namespace QuestEditor_Library
         {
             this.availableBlueprints = availableBlueprints ?? new List<CustomMapDataDef>();
             this.filteredBlueprints = this.availableBlueprints;
+            this.modFilter = new CQFModFilter<CustomMapDataDef>(this.availableBlueprints);
             this.forcePause = true;
             this.absorbInputAroundWindow = true;
             this.closeOnClickedOutside = false;
@@ -46,9 +47,8 @@ namespace QuestEditor_Library
 
             float y = TitleHeight + SectionGap;
             GUI.DrawTexture(new Rect(0f, y + 2f, SearchIconSize, SearchIconSize), TexButton.Search);
-            string newSearchTerms = Widgets.TextField(
-                new Rect(SearchIconSize + SearchGap, y, inRect.width - SearchIconSize - SearchGap, SearchHeight),
-                this.searchTerms);
+            Rect searchRect = new Rect(SearchIconSize + SearchGap, y, inRect.width - SearchIconSize - SearchGap, SearchHeight);
+            string newSearchTerms = Widgets.TextField(this.modFilter.Draw(searchRect, true, this.RefreshFilter), this.searchTerms);
             if (newSearchTerms != this.searchTerms)
             {
                 this.searchTerms = newSearchTerms;
@@ -177,7 +177,7 @@ namespace QuestEditor_Library
 
         private void RefreshFilter()
         {
-            IEnumerable<CustomMapDataDef> blueprints = this.availableBlueprints;
+            IEnumerable<CustomMapDataDef> blueprints = this.availableBlueprints.Where(this.modFilter.Matches);
             if (!this.searchTerms.NullOrEmpty())
             {
                 blueprints = blueprints.Where(blueprint =>
@@ -218,6 +218,7 @@ namespace QuestEditor_Library
         private const float SizeWidth = 58f;
         private const float TitleHeight = 30f;
 
+        private readonly CQFModFilter<CustomMapDataDef> modFilter;
         private readonly List<CustomMapDataDef> availableBlueprints;
         private readonly HashSet<CustomMapDataDef> selectedBlueprints = new HashSet<CustomMapDataDef>();
         private List<CustomMapDataDef> filteredBlueprints;

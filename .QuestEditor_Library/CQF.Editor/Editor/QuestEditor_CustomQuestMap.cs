@@ -46,17 +46,11 @@ namespace QuestEditor_Library
                     GenStep_SetTerrain.customMap = m;
                     GenerateMap(m.size, m);
                 };
-                List<FloatMenuOption> options = new List<FloatMenuOption>();
-                List<CustomMapDataDef> defs = DefDatabase<CustomMapDataDef>.AllDefsListForReading;
-                defs.ForEach(x => options.Add(new FloatMenuOption(x.label, () =>
+                CQFEditorTools.DrawFloatMenu(DefDatabase<CustomMapDataDef>.AllDefsListForReading, map =>
                 {
-                    generateMap(x);
+                    generateMap(map);
                     this.Close();
-                })));
-                if (options.Any())
-                {
-                    Find.WindowStack.Add(new FloatMenu(options));
-                }
+                }, map => map.label);
             }
         }
 

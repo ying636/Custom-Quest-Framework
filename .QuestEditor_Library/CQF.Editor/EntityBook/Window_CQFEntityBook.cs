@@ -79,9 +79,10 @@ namespace QuestEditor_Library
             if (CQFUIStyle.ButtonText(new Rect(inRect.width - 128f, 34f, 128f, 30f), "CQF_EntityBook_Refresh".Translate())) Refresh(true);
             float listWidth = Mathf.Min(430f, Mathf.Max(inRect.width * 0.46f, Mathf.Min(260f, inRect.width * 0.48f)));
             string previousSearch = search;
-            search = Widgets.TextField(new Rect(0f, 74f, listWidth, 30f), search);
+            Rect searchRect = modFilter.Draw(new Rect(0f, 74f, listWidth, 30f), true, ModChanged);
+            search = Widgets.TextField(searchRect, search);
             if (previousSearch != search) listScroll = Vector2.zero;
-            TooltipHandler.TipRegion(new Rect(0f, 74f, listWidth, 30f), "CQF_EntityBook_SearchTip".Translate());
+            TooltipHandler.TipRegion(searchRect, "CQF_EntityBook_SearchTip".Translate());
             float tabWidth = (listWidth - 12f) / 3f;
             for (int index = 0; index < 3; index++)
             {
@@ -108,6 +109,11 @@ namespace QuestEditor_Library
                 ReleasePreview();
                 if (reload) CQFEntityBookCatalog.Reload();
                 entries = CQFEntityBookCatalog.GetEntries(quest);
+                modFilter = new CQFModFilter<CQFEntityBookEntry>(entries, entry =>
+                {
+                    var mod = entry.Template?.modContentPack ?? (entry.Recipe as PawnSpawnData_ComplexPawn)?.pawnDef?.modContentPack ?? entry.Kind?.modContentPack;
+                    return (mod?.PackageIdPlayerFacing, mod?.Name);
+                });
                 if (current != null) current = entries.FirstOrDefault(entry => entry.SourceId == current.SourceId);
                 SynchronizeSelection();
                 error = null;
@@ -142,6 +148,8 @@ namespace QuestEditor_Library
             }
 
             Rect searchField = new(0f, 74f, width * 0.60f, 28f);
+            float filterX = searchField.xMax + 8f;
+            searchField = modFilter.Draw(searchField, true, ModChanged);
             string query = Widgets.TextField(searchField, search);
             if (query != search)
             {
@@ -149,7 +157,7 @@ namespace QuestEditor_Library
                 listScroll = Vector2.zero;
             }
             TooltipHandler.TipRegion(searchField, "CQF_EntityBook_SearchTip".Translate());
-            Rect filterField = new(searchField.xMax + 8f, 74f, width - searchField.xMax - 8f, 28f);
+            Rect filterField = new(filterX, 74f, width - filterX, 28f);
             if (CQFUIStyle.ButtonText(filterField, FilterLabel(filter)))
             {
                 Find.WindowStack.Add(new FloatMenu(Enumerable.Range(0, 3).Select(index => new FloatMenuOption(FilterLabel(index), () =>
@@ -457,7 +465,14 @@ namespace QuestEditor_Library
             catch (Exception exception) { CQFEntityBookCatalog.ReportError(exception); }
         }
 
-        private bool MatchesFilters(CQFEntityBookEntry entry) => (filter == 0 || filter == 1 && entry.Template == null || filter == 2 && entry.Template != null)
+        private void ModChanged()
+        {
+            filteredSource = null;
+            listScroll = Vector2.zero;
+            SynchronizeSelection();
+        }
+
+        private bool MatchesFilters(CQFEntityBookEntry entry) => modFilter.Matches(entry) && (filter == 0 || filter == 1 && entry.Template == null || filter == 2 && entry.Template != null)
             && (search.NullOrEmpty() || entry.Label.IndexOf(search, StringComparison.CurrentCultureIgnoreCase) >= 0 || entry.Origin.IndexOf(search, StringComparison.CurrentCultureIgnoreCase) >= 0 || entry.SourceId.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0);
 
         private void SelectEntry(CQFEntityBookEntry? entry)
@@ -551,6 +566,7 @@ namespace QuestEditor_Library
         private readonly Action<PawnSpawnData>? recipeSelected;
         private readonly bool allowGroups;
         private readonly Quest? quest;
+        private CQFModFilter<CQFEntityBookEntry> modFilter = new(Array.Empty<CQFEntityBookEntry>());
         private IReadOnlyList<CQFEntityBookEntry> entries = Array.Empty<CQFEntityBookEntry>();
         private IReadOnlyList<CQFEntityBookEntry>? filteredSource;
         private List<CQFEntityBookEntry> visibleEntries = new();

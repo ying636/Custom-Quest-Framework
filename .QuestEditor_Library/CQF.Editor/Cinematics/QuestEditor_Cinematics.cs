@@ -489,17 +489,13 @@ public sealed class QuestEditor_Cinematics : Window
                     }
                     catch (Exception error) { Report("CQF_Cinematic_ProjectLoadFailed", new InvalidDataException(file + "\n" + error.Message, error)); }
                 }
-            foreach (CQFCinematicDef definition in DefDatabase<CQFCinematicDef>.AllDefsListForReading.OrderBy(item => item.LabelCap.ToString()))
+            var definitions = DefDatabase<CQFCinematicDef>.AllDefsListForReading.Where(item => !listedDefinitions.Contains(item.defName))
+                .OrderBy(item => item.LabelCap.ToString()).ToList();
+            CQFEditorTools.DrawFloatMenu(definitions, entry => ConfirmReplace(() =>
             {
-                CQFCinematicDef entry = definition;
-                if (listedDefinitions.Contains(entry.defName)) continue;
-                options.Add(new FloatMenuOption(entry.LabelCap, () => ConfirmReplace(() =>
-                {
-                    try { ReplaceProject(CQFCinematicProject.Load(entry)); }
-                    catch (Exception error) { Report("CQF_Cinematic_ProjectLoadFailed", error); }
-                })));
-            }
-            Find.WindowStack.Add(new FloatMenu(options));
+                try { ReplaceProject(CQFCinematicProject.Load(entry)); }
+                catch (Exception error) { Report("CQF_Cinematic_ProjectLoadFailed", error); }
+            }), entry => entry.LabelCap, options);
         }
         catch (Exception error) { Report("CQF_Cinematic_ProjectLoadFailed", error); }
     }

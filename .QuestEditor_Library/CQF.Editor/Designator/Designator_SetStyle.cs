@@ -42,14 +42,14 @@ namespace QuestEditor_Library
                     clearStyle = true;
                     Find.DesignatorManager.Select(this);
                 });
-                foreach(StyleCategoryDef def in DefDatabase<StyleCategoryDef>.AllDefsListForReading)
+                foreach (var option in CQFEditorTools.DrawFloatMenuWithRsult(DefDatabase<StyleCategoryDef>.AllDefsListForReading, def =>
                 {
-                    yield return new FloatMenuOption(def.label, () => 
-                    {
-                        style = def;
-                        clearStyle = false;
-                        Find.DesignatorManager.Select(this);
-                    });
+                    style = def;
+                    clearStyle = false;
+                    Find.DesignatorManager.Select(this);
+                }, def => def.label))
+                {
+                    yield return option;
                 }
                 yield break;
             }

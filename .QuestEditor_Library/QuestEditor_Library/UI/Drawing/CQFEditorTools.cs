@@ -168,7 +168,7 @@ namespace QuestEditor_Library
         public static void OpenDutySelect(Action<DutyDef> acceptAction)
         {
             List<DutyDef> duties = DefDatabase<DutyDef>.AllDefsListForReading;
-            Find.WindowStack.Add(new Dialog_Select<DutyDef>(new TextSelectDrawer<DutyDef>(duties, CQFEditorTools.DutyLabel, acceptAction, null, CQFEditorTools.DutyTip, CQFEditorTools.DutyPriority, duty => duty.defName, null, CQFEditorTools.MakeDutyModFilters(duties), null), "Select".Translate()));
+            Find.WindowStack.Add(new Dialog_Select<DutyDef>(new TextSelectDrawer<DutyDef>(duties, CQFEditorTools.DutyLabel, acceptAction, null, CQFEditorTools.DutyTip, CQFEditorTools.DutyPriority, duty => duty.defName), "Select".Translate()));
         }
 
         public static string DutyLabel(DutyDef duty)
@@ -307,24 +307,7 @@ namespace QuestEditor_Library
 
         public static void DrawFloatMenu<T>(List<T> list, Action<T> action, Func<T, string> text, List<FloatMenuOption> extra = null, Func<T, bool> validator = null)
         {
-            List<FloatMenuOption> options = new List<FloatMenuOption>();
-            if (extra != null)
-            {
-                options.AddRange(extra);
-            }
-
-            foreach (T t in list)
-            {
-                if (validator == null || validator(t))
-                {
-                    FloatMenuOption option = new FloatMenuOption(text(t), () =>
-                    {
-                        action(t);
-                    });
-                    options.Add(option);
-                }
-            }
-
+            List<FloatMenuOption> options = DrawFloatMenuWithRsult(list, action, text, extra, validator);
             if (options.Any())
             {
                 Find.WindowStack.Add(new FloatMenu(options));
@@ -333,24 +316,25 @@ namespace QuestEditor_Library
 
         public static List<FloatMenuOption> DrawFloatMenuWithRsult<T>(List<T> list, Action<T> action, Func<T, string> text, List<FloatMenuOption> extra = null, Func<T, bool> validator = null)
         {
+            List<T> choices = validator == null ? list : list.Where(validator).ToList();
             List<FloatMenuOption> options = new List<FloatMenuOption>();
+            if (typeof(Def).IsAssignableFrom(typeof(T)) || typeof(T) == typeof(Type))
+            {
+                var filter = new CQFModFilter<T>(choices);
+                if (filter.Visible)
+                {
+                    options.Add(new FloatMenuOption("DialogImage_Mod".Translate(), () => filter.Open(() =>
+                        DrawFloatMenu(choices.Where(filter.Matches).ToList(), action, text, extra))));
+                }
+            }
             if (extra != null)
             {
                 options.AddRange(extra);
             }
-
-            foreach (T t in list)
+            foreach (T item in choices)
             {
-                if (validator == null || validator(t))
-                {
-                    FloatMenuOption option = new FloatMenuOption(text(t), () =>
-                    {
-                        action(t);
-                    });
-                    options.Add(option);
-                }
+                options.Add(new FloatMenuOption(text(item), () => action(item)));
             }
-
             return options;
         }
 
@@ -1281,19 +1265,6 @@ namespace QuestEditor_Library
             }
 
             return duty.defName.CanTranslate() || !duty.label.NullOrEmpty() ? 0 : 10;
-        }
-
-        private static Dictionary<string, Func<DutyDef, bool>> MakeDutyModFilters(List<DutyDef> duties)
-        {
-            Dictionary<string, Func<DutyDef, bool>> result = new Dictionary<string, Func<DutyDef, bool>>();
-            List<string> modNames = duties.Select(duty => ModTypeUtility.GetModName(duty)).Distinct().OrderBy(name => duties.Any(duty => ModTypeUtility.GetModName(duty) == name && ModTypeUtility.IsCQFDef(duty)) ? 0 : 1).ThenBy(name => name).ToList();
-            foreach (string modName in modNames)
-            {
-                string capturedName = modName;
-                result[capturedName] = duty => ModTypeUtility.GetModName(duty) == capturedName;
-            }
-
-            return result;
         }
 
         public static readonly Texture2D TipIcon = ContentFinder<Texture2D>.Get("UI/TipIcon", true);
