@@ -11,7 +11,8 @@ namespace QuestEditor_Library
         public static void Draw(ref float y, float x, float width, Rect inRect, string title, List<DialogCondition> conditions, Action addAction = null)
         {
             width = Mathf.Max(180f, width);
-            Widgets.LabelEllipses(new Rect(x, y, width - 70f, 28f), title.Colorize(CQFUIStyle.Accent));
+            Widgets.LabelEllipses(new Rect(x, y, width - 98f, 28f), title.Colorize(CQFUIStyle.Accent));
+            DrawSaveButton(new Rect(x + width - 88f, y, 25f, 25f), conditions);
             Rect addRect = new Rect(x + width - 58f, y, 25f, 25f);
             if (CQFUIStyle.ButtonImage(addRect, TexButton.Plus))
             {
@@ -86,6 +87,12 @@ namespace QuestEditor_Library
             y += 6f;
         }
 
+        public static void DrawSaveButton(Rect rect, List<DialogCondition> conditions)
+        {
+            if (Button(rect, CQFEditorTools.icon_Save, "CQF_ConditionSave", conditions.Count > 0))
+                Find.WindowStack.Add(new Dialog_SaveConditionDef(conditions));
+        }
+
         private static void DrawHeader(ref float y, float x, float width, DialogCondition condition, int index, Action drawButtons)
         {
             Widgets.DrawHighlight(new Rect(x, y, width, 30f));
@@ -108,6 +115,7 @@ namespace QuestEditor_Library
             TooltipHandler.TipRegion(labelRect, CQFEditorEntrySummary.Describe(condition));
             drawButtons?.Invoke();
             y += 32f;
+            if (open && condition is DialogCondition_FromDef) return;
             string details = CQFEditorEntrySummary.Details(condition);
             if (!details.NullOrEmpty())
             {

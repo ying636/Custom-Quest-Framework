@@ -35,6 +35,7 @@ namespace QuestEditor_Library
             this.DrawSectionHeader(ref y, x, width, "OpeningActions".Translate(), "CustomDoorOpeningActionsTip".Translate(), () => CQFEditorTools.OpenCQFActionSelect(t => this.openingActions.Add((CQFAction)Activator.CreateInstance(t))), () => CQFEditorTools.DrawFloatMenu(this.openingActions, a => this.openingActions.Remove(a), a => a.GetType().Name.Translate()), () => this.openingActions.Any());
             this.DrawActionList(ref y, x, width, content);
             this.DrawSectionHeader(ref y, x, width, "OpeningConditions".Translate(), "CustomDoorOpeningConditionsTip".Translate(), () => Find.WindowStack.Add(new Dialog_Select<Type>(new TextSelectDrawer<Type>(typeof(DialogCondition).AllSubclassesNonAbstract(), c => c.Name.Translate(), c => this.openingConditions.Add((DialogCondition)Activator.CreateInstance(c)), null, null, null, null, null, null), "Select".Translate())), () => CQFEditorTools.DrawFloatMenu(this.openingConditions, c => this.openingConditions.Remove(c), c => c.GetType().Name.Translate()), () => this.openingConditions.Any());
+            CQFConditionListEditor.DrawSaveButton(new Rect(x + width - 96f, y - 36f, 25f, 25f), openingConditions);
             foreach (DialogCondition c in this.openingConditions)
             {
                 float itemY = y;

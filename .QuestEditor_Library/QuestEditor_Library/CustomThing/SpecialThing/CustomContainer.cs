@@ -136,6 +136,7 @@ namespace QuestEditor_Library
             Widgets.Label(new Rect(x, y, 150f, 25f), "OpeningConditions".Translate().Colorize(CQFUIStyle.Accent));
             CQFEditorTools.DrawButtonWithIcon(y, () => Find.WindowStack.Add(new Dialog_Select<Type>(new TextSelectDrawer<Type>(typeof(DialogCondition).AllSubclassesNonAbstract(), c => c.Name.Translate(), c => this.openingConditions.Add((DialogCondition)Activator.CreateInstance(c)), null, null, null, null, null, null), "Select".Translate())), () => CQFEditorTools.DrawFloatMenu(this.openingConditions, c => this.openingConditions.Remove(c), c => c.GetType().Name.Translate()), viewRect.width - 76f, 28);
             y += 30f;
+            CQFConditionListEditor.DrawSaveButton(new Rect(viewRect.width - 110f, y - 30f, 28f, 28f), openingConditions);
             foreach (DialogCondition c in this.openingConditions)
             {
                 c.Draw(ref y, viewRect, x);

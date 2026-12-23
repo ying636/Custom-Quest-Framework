@@ -1,0 +1,16 @@
+<LanguageData>
+  <DialogCondition_FromDef>引用条件 Def</DialogCondition_FromDef>
+  <DialogCondition_FromDef_Tip>使用当前目标和任务判定已保存的条件组。</DialogCondition_FromDef_Tip>
+  <CQF_ConditionSave>保存为条件 Def</CQF_ConditionSave>
+  <CQF_ConditionName>Def 名称</CQF_ConditionName>
+  <CQF_ConditionSaveOnly>仅保存</CQF_ConditionSaveOnly>
+  <CQF_ConditionReplace>保存并替换为引用</CQF_ConditionReplace>
+  <CQF_ConditionAll>以下 {0} 项条件需全部满足</CQF_ConditionAll>
+  <CQF_ConditionSelect>请选择条件 Def</CQF_ConditionSelect>
+  <CQF_ConditionNone>请先将条件列表保存为 Def。</CQF_ConditionNone>
+  <CQF_ConditionInvalid>请使用前缀加下划线和名称，例如 CQF_MedicineCheck。</CQF_ConditionInvalid>
+  <CQF_ConditionDuplicate>{0} 已存在，请使用其他名称。</CQF_ConditionDuplicate>
+  <CQF_ConditionEmpty>条件列表为空。</CQF_ConditionEmpty>
+  <CQF_ConditionMissing>列表中有缺失的条件。</CQF_ConditionMissing>
+  <CQF_ConditionCycle>检测到条件循环引用，涉及 {0}。</CQF_ConditionCycle>
+</LanguageData>

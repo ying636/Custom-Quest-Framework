@@ -1,0 +1,16 @@
+<LanguageData>
+  <DialogCondition_FromDef>Reference condition Def</DialogCondition_FromDef>
+  <DialogCondition_FromDef_Tip>Run a saved set of conditions using the current targets and quest.</DialogCondition_FromDef_Tip>
+  <CQF_ConditionSave>Save as condition Def</CQF_ConditionSave>
+  <CQF_ConditionName>Def name</CQF_ConditionName>
+  <CQF_ConditionSaveOnly>Save only</CQF_ConditionSaveOnly>
+  <CQF_ConditionReplace>Save and replace with reference</CQF_ConditionReplace>
+  <CQF_ConditionAll>All {0} conditions must pass</CQF_ConditionAll>
+  <CQF_ConditionSelect>Select a condition Def</CQF_ConditionSelect>
+  <CQF_ConditionNone>Save a condition list as a Def first.</CQF_ConditionNone>
+  <CQF_ConditionInvalid>Use a prefix and a name separated by an underscore, e.g. CQF_MedicineCheck.</CQF_ConditionInvalid>
+  <CQF_ConditionDuplicate>{0} already exists. Choose a different name.</CQF_ConditionDuplicate>
+  <CQF_ConditionEmpty>The condition list is empty.</CQF_ConditionEmpty>
+  <CQF_ConditionMissing>A condition is missing from the list.</CQF_ConditionMissing>
+  <CQF_ConditionCycle>Circular condition reference detected at {0}.</CQF_ConditionCycle>
+</LanguageData>

@@ -56,6 +56,7 @@ namespace QuestEditor_Library
                 DrawEmptyState(ref y, x + 8f, width - 16f, "CQF_NoRequiredThings".Translate());
             y += 10f;
             DrawSectionHeader(ref y, x, width, "DialogConditions".Translate(), () => CQFEditorTools.DrawFloatMenu(typeof(DialogCondition).AllSubclassesNonAbstract(), type => conditions.Add((DialogCondition)Activator.CreateInstance(type)), type => type.Name.Translate()), () => CQFEditorTools.DrawFloatMenu(conditions, condition => conditions.Remove(condition), condition => condition.GetType().Name.Translate()), () => conditions.Any());
+            CQFConditionListEditor.DrawSaveButton(new Rect(x + width - 96f, y - 38f, 25f, 25f), conditions);
             foreach (DialogCondition condition in conditions)
             {
                 float itemY = y;

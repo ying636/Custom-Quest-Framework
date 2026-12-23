@@ -80,6 +80,7 @@ namespace QuestEditor_Library
             {
                 return;
             }
+            LoadDefs(Path.Combine(questPath, "Data"), "//QuestEditor_Library.ConditionDataDef", DefDatabase<ConditionDataDef>.AllDefsListForReading, node => DirectXmlToObject.ObjectFromXml<ConditionDataDef>(node, false), def => DefDatabase<ConditionDataDef>.Add(def));
             LoadDefs(questPath, "//QuestScriptDef", DefDatabase<QuestScriptDef>.AllDefsListForReading, node => DirectXmlToObject.ObjectFromXml<QuestScriptDef>(node, false), def => DefDatabase<QuestScriptDef>.Add(def));
             LoadDefs(Path.Combine(questPath, "Group"), "//QuestEditor_Library.GroupDataDef", DefDatabase<GroupDataDef>.AllDefsListForReading, node => DirectXmlToObject.ObjectFromXml<GroupDataDef>(node, false), def => DefDatabase<GroupDataDef>.Add(def));
             LoadDefs(Path.Combine(questPath, "Organization"), "//QuestEditor_Library.MetaLordEventDef", DefDatabase<MetaLordEventDef>.AllDefsListForReading, node => DirectXmlToObject.ObjectFromXml<MetaLordEventDef>(node, false), def => DefDatabase<MetaLordEventDef>.Add(def));
@@ -151,6 +152,22 @@ namespace QuestEditor_Library
                 {
                     try
                     {
+                        if (typeof(T) == typeof(ConditionDataDef))
+                        {
+                            string textPath = Path.Combine(file.DirectoryName, Path.GetFileNameWithoutExtension(file.Name) + "_Text.xml");
+                            if (File.Exists(textPath))
+                            {
+                                XmlDocument translations = new XmlDocument();
+                                translations.Load(textPath);
+                                foreach (XmlNode reason in xmlNode.SelectNodes(".//failReason"))
+                                {
+                                    string key = reason.InnerText;
+                                    if (key.StartsWith("CQF_ConditionDataDef_", System.StringComparison.Ordinal) && !key.CanTranslate()
+                                        && translations.DocumentElement?[key] is XmlElement entry)
+                                        reason.InnerText = entry.InnerText;
+                                }
+                            }
+                        }
                         T def = loadAction(xmlNode);
                         if (def == null || string.IsNullOrWhiteSpace(def.defName))
                         {

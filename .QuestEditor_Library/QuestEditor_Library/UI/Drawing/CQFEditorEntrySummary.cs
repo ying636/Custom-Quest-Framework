@@ -29,6 +29,13 @@ namespace QuestEditor_Library
                 return string.Empty;
             }
 
+            if (entry is DialogCondition_FromDef reference)
+                return reference.conditionDef?.defName ?? "CQF_ConditionSelect".Translate().ToString();
+            if (entry is DialogCondition_Skill skill && skill.skill != null)
+                return $"{skill.targetText} · {skill.skill.LabelCap} {(skill.needToBeGreater ? ">" : "<")} {skill.level}";
+            if (entry is DialogCondition_Chance chance)
+                return chance.chance.ToStringPercent();
+
             if (entry is CQFAction_Letter letter)
             {
                 string title = letter.label.CanTranslate() ? letter.label.Translate().ToString() : letter.label;

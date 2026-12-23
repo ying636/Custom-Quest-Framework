@@ -101,10 +101,11 @@ namespace QuestEditor_Library
                 if (CQFUIStyle.ButtonImage(new Rect(width - 38f, y, 28f, 28f), TexButton.Plus, tooltip: "Add".Translate()))
                     CQFEditorTools.DrawFloatMenu(typeof(DialogCondition).AllSubclassesNonAbstract(), type => entry.conditions.Add((DialogCondition)Activator.CreateInstance(type)), type => type.Name.Translate());
                 y += 32f;
+                CQFConditionListEditor.DrawSaveButton(new Rect(width - 72f, y - 32f, 28f, 28f), entry.conditions);
                 for (int j = 0; j < entry.conditions.Count; j++)
                 {
                     DialogCondition condition = entry.conditions[j];
-                    if (CQFUIStyle.ButtonText(new Rect(12f, y, width - 62f, 32f), condition.GetType().Name.Translate(), overrideTextAnchor: TextAnchor.MiddleLeft))
+                    if (CQFUIStyle.ButtonText(new Rect(12f, y, width - 62f, 32f), condition is DialogCondition_FromDef ? CQFEditorEntrySummary.Describe(condition) : condition.GetType().Name.Translate().ToString(), overrideTextAnchor: TextAnchor.MiddleLeft))
                         Find.WindowStack.Add(CQFEditorBridge.Editor.CreateDrawableWindow(condition));
                     if (CQFUIStyle.ButtonImage(new Rect(width - 38f, y + 2f, 28f, 28f), TexButton.Delete, tooltip: "Delete".Translate()))
                         entry.conditions.RemoveAt(j--);
