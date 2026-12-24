@@ -247,6 +247,25 @@ public sealed class QuestEditor_Cinematics : Window
         }), existing?.pawnKey);
     }
 
+    public void RecordPawnLaunch(CQFCinematicStep_PawnLaunch? existing = null)
+    {
+        if (existing != null && project.Definition.roles.Any(role => role.key == existing.pawnKey && role.source == CQFCinematicRoleSource.EntityBook))
+        {
+            PickRoleCell(existing.pawnKey, "CQF_Cinematic_MapPickDestination", (target, map) =>
+                existing.targetKey = project.BindTarget(new TargetInfo(target.Cell, map)));
+            return;
+        }
+        SelectPawn(pawn => PickCell(pawn, "CQF_Cinematic_MapPickDestination", target =>
+        {
+            CQFCinematicStep_PawnLaunch step = existing ?? new CQFCinematicStep_PawnLaunch();
+            if (existing != null && project.Definition.roles.Any(role => role.key == existing.pawnKey))
+                project.SetRehearsalPawn(step.pawnKey, pawn);
+            else step.pawnKey = project.BindTarget(new TargetInfo(pawn));
+            step.targetKey = project.BindTarget(new TargetInfo(target.Cell, pawn.Map));
+            if (existing == null) timeline.Add(project.Definition, step);
+        }), existing?.pawnKey);
+    }
+
     public void RecordPawnFacing(CQFCinematicStep_PawnFace? existing = null)
     {
         if (existing != null && project.Definition.roles.Any(role => role.key == existing.pawnKey && role.source == CQFCinematicRoleSource.EntityBook))
@@ -623,12 +642,15 @@ public sealed class QuestEditor_Cinematics : Window
         string? pawnKey = Selected switch
         {
             CQFCinematicStep_PawnMove move => move.pawnKey,
+            CQFCinematicStep_PawnLaunch launch => launch.pawnKey,
             CQFCinematicStep_PawnFace face => face.pawnKey,
             _ => null
         };
         string? targetKey = Selected switch
         {
             CQFCinematicStep_PawnMove move => move.targetKey,
+            CQFCinematicStep_PawnLaunch launch => launch.targetKey,
+            CQFCinematicStep_Explosion explosion => explosion.targetKey,
             CQFCinematicStep_PawnFace face => face.targetKey,
             CQFCinematicStep_Camera camera => camera.targetKey,
             _ => null
@@ -653,6 +675,9 @@ public sealed class QuestEditor_Cinematics : Window
             CQFCinematicStep_Subtitle subtitle => LanguageDatabase.activeLanguage.folderName.StartsWith("Chinese", StringComparison.OrdinalIgnoreCase)
                 ? project.GetSubtitle(subtitle).Chinese : project.GetSubtitle(subtitle).English,
             CQFCinematicStep_PawnMove move => TargetLabel(move.pawnKey) + " → " + TargetLabel(move.targetKey),
+            CQFCinematicStep_PawnLaunch launch => TargetLabel(launch.pawnKey) + " → " + TargetLabel(launch.targetKey),
+            CQFCinematicStep_Explosion explosion => TargetLabel(explosion.targetKey) + " · " + explosion.radius.ToString("0.0"),
+            CQFCinematicStep_TimeControl timeControl => ("CQF_Cinematic_TimeSpeed_" + timeControl.speed).Translate().ToString(),
             CQFCinematicStep_PawnFace face => TargetLabel(face.pawnKey) + " → " + TargetLabel(face.targetKey),
             CQFCinematicStep_Camera camera => TargetLabel(camera.targetKey),
             CQFCinematicStep_Image image => Path.GetFileName(image.imagePath),

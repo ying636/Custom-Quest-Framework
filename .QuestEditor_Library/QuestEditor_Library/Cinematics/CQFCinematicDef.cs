@@ -108,7 +108,8 @@ public sealed class CQFCinematicDef : Def, ISaveable
                 if (error != null) return error;
             }
             else if (pauseGame && (step.clock == CQFCinematicClock.GameTime
-                || step is CQFCinematicStep_PawnMove or CQFCinematicStep_PawnWait or CQFCinematicStep_PawnJob))
+                || step is CQFCinematicStep_PawnMove or CQFCinematicStep_PawnWait or CQFCinematicStep_PawnJob or CQFCinematicStep_PawnLaunch or CQFCinematicStep_Explosion
+                || step is CQFCinematicStep_TimeControl timeControl && timeControl.speed != TimeSpeed.Paused))
                 return "A paused cinematic cannot contain game-time steps: " + step.GetType().Name;
             ancestors.Remove(step);
         }

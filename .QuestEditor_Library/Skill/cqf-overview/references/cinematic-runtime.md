@@ -3,7 +3,9 @@
 `CQFCinematicDef` 定义步骤，`GameComponent_Cinematics` 按游戏保存播放实例与队列，`CQFAction_PlayCinematic` 从现有动作、交互、对话结果和任务入口启动。完成、跳过、取消、失败各有独立信号，可选任务前缀；任务通过信号继续后续流程，不把 `CQFAction.Work` 改为异步接口。
 
 - 定义字段为 `steps`、`bindings`、`roles`、`allowSkip`、`lockInput`、`restoreCamera`、`pauseGame`、`maxDuration`、四个结果信号、`addQuestPrefix` 和 `skipActions`。Def 名使用各自 Mod 的前缀。
-- `CQFCinematicStep_Sequence` 与 `Parallel` 都使用 `steps`；其他步骤包括 Wait、WaitSignal、WaitCondition、Actions、Camera、Shake、Fade、Letterbox、Subtitle、Image、Sound、PawnMove、PawnFace、PawnWait、PawnJob、Dialog。
+- `CQFCinematicStep_Sequence` 与 `Parallel` 都使用 `steps`；其他步骤包括 Wait、WaitSignal、WaitCondition、Actions、Camera、Shake、Fade、Letterbox、Subtitle、Image、Sound、PawnMove、PawnLaunch、PawnFace、PawnWait、PawnJob、Explosion、TimeControl、Dialog。
+- `PawnLaunch` 使用原版 `PawnFlyer` 执行同图击飞，按游戏时间等待实际落地并设有超时；`Explosion` 使用原版 `GenExplosion`，可造成真实地图伤害与起火，排演预览会跳过这类世界状态动作。两者都要求游戏时间运行，强制暂停的演出会拒绝它们。
+- `TimeControl` 使用真实时间维持指定的原版游戏速度，结束、取消、失败或读档恢复时尽力恢复步骤进入前的速度。强制暂停定义只允许 TimeControl 保持暂停。Camera 支持线性、缓入、缓出和平滑缓动。
 - 每个步骤有 `clock` 与 `duration`。真实时间用于暂停时仍播放的画面；游戏时间用于人物移动和等待。强制暂停的定义拒绝游戏时间步骤，等待信号、条件、对话和人物行为都有超时。并行分支不能占用同一镜头、画面或人物通道。
 - 目标沿用 CQF 的 key 与数据库解析；运行实例单独保存目标的 Thing、Map 和 Cell，不能用会丢失休眠地图格子目标的原版 TargetInfo 文本保存作为替代。演出地图优先取实际引用的录制绑定解析后的目标地图，再以动作上下文的 `Position` 地图后备，最后使用其他目标或当前地图。调用方显式提供的同名目标覆盖录制默认绑定，并跳过该默认绑定的世界与对象解析。
 - `CQFCinematicBinding` 只记录世界种子、世界持久标识、地图 ID、Thing 唯一加载 ID 与格子坐标；`CQFCinematicDef.GetReferencedTargetKeys()` 从步骤及跳过动作的 XML 叶值按 Ordinal 精确匹配目标 Key，排除绑定元数据自身。保存前剪除废弃目标和绑定，播放只解析实际引用的默认绑定；删除人物步骤后，已失效的旧人物不会阻止剩余演出。

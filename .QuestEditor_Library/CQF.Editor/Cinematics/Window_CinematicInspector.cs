@@ -120,6 +120,7 @@ public sealed class Window_CinematicInspector : Window
             TargetButton(ref y, width, camera.targetKey, value => camera.targetKey = value);
             DrawNumber(ref y, width, "size", ref camera.size, 1f, 200f);
             Checkbox(ref y, width, "follow", ref camera.follow);
+            DrawEnum(ref y, width, "easing", camera.easing, value => camera.easing = (CQFCinematicEase)value);
         }
         else if (step is CQFCinematicStep_PawnMove move)
         {
@@ -134,6 +135,17 @@ public sealed class Window_CinematicInspector : Window
             PawnButton(ref y, width, face.pawnKey, value => face.pawnKey = value);
             if (Button(ref y, width, "CQF_Cinematic_RecordFacing".Translate() + " · " + owner.TargetLabel(face.targetKey))) owner.RecordPawnFacing(face);
             TargetButton(ref y, width, face.targetKey, value => face.targetKey = value);
+        }
+        else if (step is CQFCinematicStep_PawnLaunch launch)
+        {
+            if (Button(ref y, width, "CQF_Cinematic_RecordLaunch".Translate())) owner.RecordPawnLaunch(launch);
+            DrawFields(launch, ref y, width);
+        }
+        else if (step is CQFCinematicStep_Explosion explosion)
+        {
+            if (Button(ref y, width, "CQF_Cinematic_PickExplosionTarget".Translate()))
+                owner.BindMapTarget(value => explosion.targetKey = value);
+            DrawFields(explosion, ref y, width);
         }
         else if (step is CQFCinematicStep_Image image)
         {
@@ -211,7 +223,7 @@ public sealed class Window_CinematicInspector : Window
 
     private void DrawFields(CQFCinematicStep step, ref float y, float width)
     {
-        foreach (FieldInfo field in step.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance).Where(field => field.DeclaringType != typeof(CQFCinematicStep)))
+        foreach (FieldInfo field in EditableFields(step.GetType()))
         {
             object? value = field.GetValue(step);
             if (field.FieldType == typeof(string))
@@ -271,6 +283,18 @@ public sealed class Window_CinematicInspector : Window
                 y += 8f;
             }
         }
+    }
+
+    private static FieldInfo[] EditableFields(Type type)
+    {
+        if (!editableFields.TryGetValue(type, out FieldInfo[]? fields))
+        {
+            fields = type.GetFields(BindingFlags.Public | BindingFlags.Instance)
+                .Where(field => field.DeclaringType != typeof(CQFCinematicStep))
+                .ToArray();
+            editableFields.Add(type, fields);
+        }
+        return fields;
     }
 
     private void DrawNumber(ref float y, float width, string field, ref float value, float minimum, float maximum, string? labelKey = null)
@@ -376,4 +400,5 @@ public sealed class Window_CinematicInspector : Window
     private Vector2 scroll;
     private float contentHeight;
     private bool advanced;
+    private static readonly Dictionary<Type, FieldInfo[]> editableFields = new();
 }

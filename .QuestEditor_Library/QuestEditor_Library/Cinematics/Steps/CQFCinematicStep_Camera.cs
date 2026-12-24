@@ -13,6 +13,7 @@ public sealed class CQFCinematicStep_Camera : CQFCinematicStep
         if ((float.IsNaN(size) || float.IsInfinity(size)) || size <= 0f) yield return "CQFCinematicStep_Camera requires a positive finite size.";
         if ((float.IsNaN(offset.x) || float.IsInfinity(offset.x)) || (float.IsNaN(offset.y) || float.IsInfinity(offset.y)) || (float.IsNaN(offset.z) || float.IsInfinity(offset.z)))
             yield return "CQFCinematicStep_Camera requires a finite offset.";
+        if (!Enum.IsDefined(typeof(CQFCinematicEase), easing)) yield return "CQFCinematicStep_Camera requires a valid easing mode.";
     }
 
     public override void ExposeData()
@@ -22,6 +23,7 @@ public sealed class CQFCinematicStep_Camera : CQFCinematicStep
         Scribe_Values.Look(ref size, "size", 24f);
         Scribe_Values.Look(ref follow, "follow");
         Scribe_Values.Look(ref offset, "offset");
+        Scribe_Values.Look(ref easing, "easing");
     }
 
     protected override void OnEnter(CQFCinematicContext context, CQFCinematicStepState state)
@@ -46,7 +48,14 @@ public sealed class CQFCinematicStep_Camera : CQFCinematicStep
             destination = (target.HasThing ? target.Thing.DrawPos : target.Cell.ToVector3Shifted()) + offset;
             destination.y = 0f;
         }
-        float progress = duration <= 0f ? 1f : Mathf.SmoothStep(0f, 1f, state.elapsed / duration);
+        float rawProgress = duration <= 0f ? 1f : Mathf.Clamp01(state.elapsed / duration);
+        float progress = easing switch
+        {
+            CQFCinematicEase.Linear => rawProgress,
+            CQFCinematicEase.EaseIn => rawProgress * rawProgress,
+            CQFCinematicEase.EaseOut => 1f - (1f - rawProgress) * (1f - rawProgress),
+            _ => Mathf.SmoothStep(0f, 1f, rawProgress)
+        };
         float targetSize = Mathf.Clamp(size, Find.CameraDriver.config.sizeRange.min, Find.CameraDriver.config.sizeRange.max);
         context.Presentation.CameraPosition = Vector3.Lerp(state.vector, destination, progress);
         context.Presentation.CameraSize = Mathf.Lerp(state.number, targetSize, progress);
@@ -58,4 +67,5 @@ public sealed class CQFCinematicStep_Camera : CQFCinematicStep
     public float size = 24f;
     public bool follow;
     public Vector3 offset;
+    public CQFCinematicEase easing = CQFCinematicEase.Smooth;
 }

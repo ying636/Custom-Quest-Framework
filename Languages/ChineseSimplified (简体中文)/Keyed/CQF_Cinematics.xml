@@ -252,4 +252,31 @@
   <CQF_Cinematic_RoleTestPawnMissing>角色“{0}”尚未指定有效的排演人物，请先在地图上选择人物。</CQF_Cinematic_RoleTestPawnMissing>
   <CQF_Cinematic_RoleDuplicate>角色“{0}”的绑定记录重复，请移除重复项后重新绑定。</CQF_Cinematic_RoleDuplicate>
   <CQF_Cinematic_RoleSourceInvalid>角色“{0}”的来源设置无效，请重新选择角色来源。</CQF_Cinematic_RoleSourceInvalid>
+  <CQF_Cinematic_Step_PawnLaunch>强制击飞人物</CQF_Cinematic_Step_PawnLaunch>
+  <CQF_Cinematic_Step_Explosion>爆炸</CQF_Cinematic_Step_Explosion>
+  <CQF_Cinematic_Step_TimeControl>时间控制</CQF_Cinematic_Step_TimeControl>
+  <CQF_Cinematic_RecordLaunch>记录击飞路线</CQF_Cinematic_RecordLaunch>
+  <CQF_Cinematic_PickExplosionTarget>选择爆炸中心</CQF_Cinematic_PickExplosionTarget>
+  <CQF_Cinematic_Field_instigatorKey>施术者目标</CQF_Cinematic_Field_instigatorKey>
+  <CQF_Cinematic_Field_radius>爆炸半径</CQF_Cinematic_Field_radius>
+  <CQF_Cinematic_Field_damageAmount>伤害</CQF_Cinematic_Field_damageAmount>
+  <CQF_Cinematic_Field_armorPenetration>护甲穿透</CQF_Cinematic_Field_armorPenetration>
+  <CQF_Cinematic_Field_screenShakeFactor>屏幕震动</CQF_Cinematic_Field_screenShakeFactor>
+  <CQF_Cinematic_Field_damageFalloff>距离衰减</CQF_Cinematic_Field_damageFalloff>
+  <CQF_Cinematic_Field_chanceToStartFire>起火概率</CQF_Cinematic_Field_chanceToStartFire>
+  <CQF_Cinematic_Field_flyingDef>击飞类型</CQF_Cinematic_Field_flyingDef>
+  <CQF_Cinematic_Field_flightEffecterDef>飞行特效</CQF_Cinematic_Field_flightEffecterDef>
+  <CQF_Cinematic_Field_landingSound>落地音效</CQF_Cinematic_Field_landingSound>
+  <CQF_Cinematic_Field_flyWithCarriedThing>携带手持物品</CQF_Cinematic_Field_flyWithCarriedThing>
+  <CQF_Cinematic_Field_speed>游戏速度</CQF_Cinematic_Field_speed>
+  <CQF_Cinematic_Field_easing>镜头缓动</CQF_Cinematic_Field_easing>
+  <CQF_Cinematic_TimeSpeed_Paused>暂停</CQF_Cinematic_TimeSpeed_Paused>
+  <CQF_Cinematic_TimeSpeed_Normal>正常</CQF_Cinematic_TimeSpeed_Normal>
+  <CQF_Cinematic_TimeSpeed_Fast>快速</CQF_Cinematic_TimeSpeed_Fast>
+  <CQF_Cinematic_TimeSpeed_Superfast>超速</CQF_Cinematic_TimeSpeed_Superfast>
+  <CQF_Cinematic_TimeSpeed_Ultrafast>极速</CQF_Cinematic_TimeSpeed_Ultrafast>
+  <CQF_Cinematic_Ease_Linear>线性</CQF_Cinematic_Ease_Linear>
+  <CQF_Cinematic_Ease_EaseIn>缓入</CQF_Cinematic_Ease_EaseIn>
+  <CQF_Cinematic_Ease_EaseOut>缓出</CQF_Cinematic_Ease_EaseOut>
+  <CQF_Cinematic_Ease_Smooth>平滑</CQF_Cinematic_Ease_Smooth>
 </LanguageData>

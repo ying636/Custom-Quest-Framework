@@ -34,7 +34,13 @@ internal static class Program
             Console.WriteLine("Cinematic checks passed: " + checks);
             return 0;
         }
-        catch (Exception error) { Console.WriteLine(error); return 1; }
+        catch (Exception error)
+        {
+            Console.WriteLine(error.GetType().FullName ?? "Unknown exception");
+            try { Console.WriteLine(error.Message); } catch { Console.WriteLine("The exception message could not be read."); }
+            try { Console.WriteLine(error.StackTrace); } catch { Console.WriteLine("The exception stack could not be read."); }
+            return 1;
+        }
     }
 
     private static void CheckTiming()
@@ -118,8 +124,12 @@ internal static class Program
         sequence.Restore(context, state);
         Check(sequence.Advance(context, state, 1f, 0) && CinematicProbeAction.Count == 1, "resumed sequence does not repeat completed actions");
         CQFCinematicStep_Camera camera = new() { offset = new Vector3(2f, 3f, 4f), size = 17f, duration = 2.5f, follow = true };
+        camera.easing = CQFCinematicEase.EaseOut;
         CQFCinematicStep_Camera cameraCopy = (CQFCinematicStep_Camera)camera.Copy();
-        Check(cameraCopy.offset == camera.offset && cameraCopy.size == 17f && cameraCopy.follow, "camera XML copy preserves vectors and parameters");
+        Check(cameraCopy.offset == camera.offset && cameraCopy.size == 17f && cameraCopy.follow && cameraCopy.easing == CQFCinematicEase.EaseOut, "camera XML copy preserves vectors and easing");
+        CQFCinematicStep_TimeControl timeControl = new() { speed = TimeSpeed.Fast, duration = 2f };
+        CQFCinematicStep_TimeControl timeControlCopy = (CQFCinematicStep_TimeControl)timeControl.Copy();
+        Check(timeControlCopy.speed == TimeSpeed.Fast && timeControlCopy.clock == CQFCinematicClock.RealTime, "time control XML copy preserves game speed and real-time clock");
         CQFCinematicStep_Fade fade = new() { color = new Color(0.2f, 0.3f, 0.4f, 0.7f) };
         Check(((CQFCinematicStep_Fade)fade.Copy()).color == fade.color, "fade XML copy preserves colour channels");
         CQFCinematicStep_Image image = new() { imagePath = "CQF_Image", rectNormalized = new Rect(0.1f, 0.2f, 0.3f, 0.4f) };
@@ -153,8 +163,8 @@ internal static class Program
     {
         CQFCinematicContext context = Context(true);
         CinematicProbeAction.Count = 0;
-        CQFCinematicStep_Parallel preview = new() { steps = new() { new CQFCinematicStep_Actions { actions = new() { new CinematicProbeAction() } }, new CQFCinematicStep_PawnMove(), new CQFCinematicStep_Dialog(), new CQFCinematicStep_WaitSignal(), new CQFCinematicStep_Wait { duration = 0f } } };
-        Check(preview.Advance(context, new(), 0f, 0) && CinematicProbeAction.Count == 0, "preview skips actions, actors, dialogs and external waits");
+        CQFCinematicStep_Parallel preview = new() { steps = new() { new CQFCinematicStep_Actions { actions = new() { new CinematicProbeAction() } }, new CQFCinematicStep_PawnMove(), new CQFCinematicStep_PawnLaunch(), new CQFCinematicStep_Explosion(), new CQFCinematicStep_Dialog(), new CQFCinematicStep_WaitSignal(), new CQFCinematicStep_Wait { duration = 0f } } };
+        Check(preview.Advance(context, new(), 0f, 0) && CinematicProbeAction.Count == 0, "preview skips actions, world damage, forced launches, actors, dialogs and external waits");
         context = Context();
         CinematicProbeStep.Entered = CinematicProbeStep.Exited = CinematicProbeStep.Cancelled = 0;
         CQFCinematicStep_Parallel parallel = new() { steps = new() { new CinematicProbeStep { duration = 10f }, new CinematicProbeStep { duration = 10f } } };
@@ -189,11 +199,24 @@ internal static class Program
         Check(definition.ConfigErrors().Any(error => error.Contains("paused")), "real-time actor timeouts cannot bypass force-pause validation");
         definition.steps = new() { new CQFCinematicStep_PawnJob { clock = CQFCinematicClock.RealTime } };
         Check(definition.ConfigErrors().Any(error => error.Contains("paused")), "native jobs always require an unpaused world");
+        definition.steps = new() { new CQFCinematicStep_PawnLaunch() };
+        Check(definition.ConfigErrors().Any(error => error.Contains("paused")), "forced launches require an unpaused world");
+        definition.steps = new() { new CQFCinematicStep_Explosion() };
+        Check(definition.ConfigErrors().Any(error => error.Contains("paused")), "explosions require an unpaused world");
+        definition.steps = new() { new CQFCinematicStep_TimeControl { speed = TimeSpeed.Normal } };
+        Check(definition.ConfigErrors().Any(error => error.Contains("paused")), "a force-paused cinematic cannot unpause the game through a time-control step");
+        definition.steps = new() { new CQFCinematicStep_TimeControl { speed = TimeSpeed.Paused } };
+        Check(!definition.ConfigErrors().Any(), "a real-time pause control is valid in a force-paused cinematic");
+        definition.pauseGame = false;
+        definition.steps = new() { new CQFCinematicStep_TimeControl { speed = TimeSpeed.Paused, clock = CQFCinematicClock.GameTime } };
+        Check(definition.ConfigErrors().Any(error => error.Contains("real-time clock")), "time-control steps cannot wait on a clock they may pause");
         CQFCinematicStep_Sequence cycle = new(); cycle.steps.Add(cycle);
-        definition.pauseGame = false; definition.steps = new() { cycle };
+        definition.steps = new() { cycle };
         Check(definition.ConfigErrors().Any(error => error.Contains("cycle")), "cyclic step graphs fail validation without recursion overflow");
         CQFCinematicStep_Parallel conflict = new() { steps = new() { new CQFCinematicStep_Fade(), new CQFCinematicStep_Fade() } };
         Check(conflict.ConfigErrors().Any(error => error.Contains("conflicting")), "parallel branches cannot fight over the same presentation channel");
+        conflict = new() { steps = new() { new CQFCinematicStep_TimeControl { speed = TimeSpeed.Fast }, new CQFCinematicStep_TimeControl { speed = TimeSpeed.Superfast } } };
+        Check(conflict.ConfigErrors().Any(error => error.Contains("conflicting")), "parallel time-control steps cannot fight over the global game speed");
         definition.steps = new() { new CQFCinematicStep_Wait { duration = float.NaN } };
         Check(definition.ConfigErrors().Any(error => error.Contains("duration")), "nonfinite step durations fail validation");
     }

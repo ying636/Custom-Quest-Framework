@@ -252,4 +252,31 @@
   <CQF_Cinematic_RoleTestPawnMissing>Role '{0}' has no valid rehearsal pawn. Choose a pawn on the map first.</CQF_Cinematic_RoleTestPawnMissing>
   <CQF_Cinematic_RoleDuplicate>The binding record for role '{0}' is duplicated. Remove the duplicate and bind the role again.</CQF_Cinematic_RoleDuplicate>
   <CQF_Cinematic_RoleSourceInvalid>Role '{0}' has an invalid source setting. Select its source again.</CQF_Cinematic_RoleSourceInvalid>
+  <CQF_Cinematic_Step_PawnLaunch>Forced pawn launch</CQF_Cinematic_Step_PawnLaunch>
+  <CQF_Cinematic_Step_Explosion>Explosion</CQF_Cinematic_Step_Explosion>
+  <CQF_Cinematic_Step_TimeControl>Time control</CQF_Cinematic_Step_TimeControl>
+  <CQF_Cinematic_RecordLaunch>Record launch path</CQF_Cinematic_RecordLaunch>
+  <CQF_Cinematic_PickExplosionTarget>Pick blast center</CQF_Cinematic_PickExplosionTarget>
+  <CQF_Cinematic_Field_instigatorKey>Instigator target</CQF_Cinematic_Field_instigatorKey>
+  <CQF_Cinematic_Field_radius>Blast radius</CQF_Cinematic_Field_radius>
+  <CQF_Cinematic_Field_damageAmount>Damage</CQF_Cinematic_Field_damageAmount>
+  <CQF_Cinematic_Field_armorPenetration>Armor penetration</CQF_Cinematic_Field_armorPenetration>
+  <CQF_Cinematic_Field_screenShakeFactor>Screen shake</CQF_Cinematic_Field_screenShakeFactor>
+  <CQF_Cinematic_Field_damageFalloff>Damage falloff</CQF_Cinematic_Field_damageFalloff>
+  <CQF_Cinematic_Field_chanceToStartFire>Fire chance</CQF_Cinematic_Field_chanceToStartFire>
+  <CQF_Cinematic_Field_flyingDef>Pawn flyer</CQF_Cinematic_Field_flyingDef>
+  <CQF_Cinematic_Field_flightEffecterDef>Flight effect</CQF_Cinematic_Field_flightEffecterDef>
+  <CQF_Cinematic_Field_landingSound>Landing sound</CQF_Cinematic_Field_landingSound>
+  <CQF_Cinematic_Field_flyWithCarriedThing>Carry held item</CQF_Cinematic_Field_flyWithCarriedThing>
+  <CQF_Cinematic_Field_speed>Game speed</CQF_Cinematic_Field_speed>
+  <CQF_Cinematic_Field_easing>Camera easing</CQF_Cinematic_Field_easing>
+  <CQF_Cinematic_TimeSpeed_Paused>Paused</CQF_Cinematic_TimeSpeed_Paused>
+  <CQF_Cinematic_TimeSpeed_Normal>Normal</CQF_Cinematic_TimeSpeed_Normal>
+  <CQF_Cinematic_TimeSpeed_Fast>Fast</CQF_Cinematic_TimeSpeed_Fast>
+  <CQF_Cinematic_TimeSpeed_Superfast>Superfast</CQF_Cinematic_TimeSpeed_Superfast>
+  <CQF_Cinematic_TimeSpeed_Ultrafast>Ultrafast</CQF_Cinematic_TimeSpeed_Ultrafast>
+  <CQF_Cinematic_Ease_Linear>Linear</CQF_Cinematic_Ease_Linear>
+  <CQF_Cinematic_Ease_EaseIn>Ease in</CQF_Cinematic_Ease_EaseIn>
+  <CQF_Cinematic_Ease_EaseOut>Ease out</CQF_Cinematic_Ease_EaseOut>
+  <CQF_Cinematic_Ease_Smooth>Smooth</CQF_Cinematic_Ease_Smooth>
 </LanguageData>
