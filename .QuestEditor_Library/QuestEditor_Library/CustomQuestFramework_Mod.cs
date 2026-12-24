@@ -18,10 +18,7 @@ namespace QuestEditor_Library
             this.alwaysLoadedModulesAtStartup = new HashSet<string>(this.setting.alwaysLoadedModules, StringComparer.Ordinal);
             CQFContentPaths.Initialize(content.RootDir);
             this.editorEnabledAtStartup = this.setting.enableEditor;
-            CQFConditionalLoadFolders folders = new CQFConditionalLoadFolders(content, this.setting);
-            CQFModuleLoader.Load(content, LoadedModManager.RunningModsListForReading, this.setting.alwaysLoadedModules);
-            CQFEditorLoader.Load(content, folders.GetFolders(nameof(CustomQuestFramework_ModSetting.enableEditor)));
-            if (!CQFEditorBridge.IsLoaded) folders.Exclude(nameof(CustomQuestFramework_ModSetting.enableEditor));
+            CQFModuleReload.Load(content, this.setting);
         }
         public override string SettingsCategory()
         {

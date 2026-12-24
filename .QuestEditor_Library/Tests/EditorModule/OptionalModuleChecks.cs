@@ -21,6 +21,39 @@ internal static class OptionalModuleChecks
         ModContentPack owner = CreateContent(providerRoot, "hailuan.customquestframework", new[] { "hailuan.customquestframework" });
         owner.assemblies.loadedAssemblies.Add(framework);
         List<ModContentPack> active = new() { owner };
+        if (mode is "modules-reload-off" or "modules-reload-on")
+        {
+            bool load = mode == "modules-reload-on";
+            var running = LoadedModManager.RunningModsListForReading;
+            running.Add(owner);
+            var settings = new CustomQuestFramework_ModSetting { enableEditor = load };
+            if (load) settings.alwaysLoadedModules.AddRange(new[] { "Domain", "SeamlessMaps" });
+            Type reload = framework.GetType("QuestEditor_Library.CQFModuleReload", true)!;
+            AccessTools.Method(reload, "Load").Invoke(null, new object[] { owner, settings });
+            Harmony harmony = new("CQF.Checks.Reload");
+            harmony.CreateClassProcessor(reload).Patch();
+            harmony.Patch(AccessTools.Method(typeof(LoadedModManager), nameof(LoadedModManager.CreateModClasses)),
+                prefix: new HarmonyMethod(typeof(OptionalModuleChecks), nameof(SkipModConstruction)) { priority = Priority.Last });
+            for (int cycle = 0; cycle < 2; cycle++)
+            {
+                running.Clear();
+                var fresh = CreateContent(providerRoot, owner.PackageId, new[] { owner.PackageId });
+                fresh.assemblies.loadedAssemblies.Add(framework);
+                running.Add(fresh);
+                GenTypes.ClearCache();
+                Check(!GenTypes.AllTypes.Any(type => type.FullName == "QuestEditor_Library.DomainDef"), "fresh pack lacks domain registration");
+                LoadedModManager.CreateModClasses();
+                LoadedModManager.CreateModClasses();
+                Check(fresh.foldersToLoadDescendingOrder.SequenceEqual(owner.foldersToLoadDescendingOrder), "reload preserves folder selection");
+                Check(fresh.assemblies.loadedAssemblies.SequenceEqual(owner.assemblies.loadedAssemblies), "reload preserves assemblies exactly once");
+                Check(GenTypes.AllTypes.Any(type => type.FullName == "QuestEditor_Library.DomainDef") == load, "reload refreshes type enumeration");
+                foreach (string name in new[] { "DomainDef", "DomainSurfaceDef", "DomainVisualDef", "MapParent_Domain", "DomainOpening_Basic",
+                    "DomainOpening_Fusion", "AbilityCompProperties_TestDomainExpansion", "Hediff_DomainProtection", "Building_DomainVisual",
+                    "GenStep_TestDomain", "JobDriver_CQFSeamlessCross", "CQFEditorModule" })
+                    Check((GenTypes.GetTypeInAnyAssembly("QuestEditor_Library." + name) != null) == load, "reload type selection " + name);
+            }
+            return;
+        }
         string? fixture = null;
         bool enabled = mode is "modules-enabled" or "modules-adapter" or "modules-multiple" or "modules-encoding" or "modules-unrelated";
         if (enabled)
@@ -130,6 +163,8 @@ internal static class OptionalModuleChecks
         manager.DisposeMaps();
         Console.WriteLine("Optional module checks passed: " + mode);
     }
+
+    private static bool SkipModConstruction() => false;
 
     private static ModContentPack CreateContent(string root, string packageId, IEnumerable<string> activeIds)
     {
