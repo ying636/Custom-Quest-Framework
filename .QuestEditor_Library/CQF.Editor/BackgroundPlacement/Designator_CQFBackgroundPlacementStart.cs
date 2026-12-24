@@ -13,7 +13,7 @@ public sealed class Designator_CQFBackgroundPlacementStart : Designator
         this.icon = TexButton.OpenDebugActionsMenu;
     }
 
-    public override bool Visible => CQFEditorBridge.IsLoaded;
+    public override bool Visible => CQFEditorBridge.IsLoaded && Prefs.DevMode;
     public override IEnumerable<FloatMenuOption> RightClickFloatMenuOptions
     {
         get

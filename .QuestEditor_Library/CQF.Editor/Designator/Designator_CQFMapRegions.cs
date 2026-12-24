@@ -11,7 +11,7 @@ public sealed class Designator_CQFMapRegions : Designator
         icon = TexButton.OpenDebugActionsMenu;
     }
 
-    public override bool Visible => CQFEditorBridge.IsLoaded && DebugSettings.godMode;
+    public override bool Visible => CQFEditorBridge.IsLoaded && Prefs.DevMode;
     public override bool CanRemainSelected() => Visible;
 
     public override void ProcessInput(UnityEngine.Event ev)

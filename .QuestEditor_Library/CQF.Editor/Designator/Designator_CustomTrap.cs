@@ -18,7 +18,7 @@ namespace QuestEditor_Library
             this.defaultDesc = "TrapEditorDesc".Translate().Colorize(CQFUIStyle.Accent);
             this.useMouseIcon = true;
         }
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override Color IconDrawColor => Designator_CustomTrap.thing == null ? Color.white : Designator_CustomTrap.thing.MadeFromStuff && stuff != null ? Designator_CustomTrap.thing?.GetColorForStuff(stuff) ?? base.IconDrawColor : base.IconDrawColor;
         public List<Type> ToolTypes => new List<Type>() { typeof(CustomTrap)};
 #if RIMWORLD_1_7
@@ -76,7 +76,7 @@ namespace QuestEditor_Library
                                this.icon = x.GetUIIconForStuff(s);
                            },
                            t => t.graphic?.Color ?? Color.white),
-                       "SelectStuff".Translate()));
+                       "CQF_PawnEditor_SelectStuff".Translate()));
                }
            }, null, null), "Select".Translate()));
                 });

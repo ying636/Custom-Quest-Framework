@@ -16,7 +16,7 @@ namespace QuestEditor_Library
             this.defaultDesc = Designator_SpawnThing.thing.description;
             this.useMouseIcon = true;
         }
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override string Label => "CQFSpawnThing".Translate(base.Label);
         public override string Desc => base.Desc + "\n" + "CQFSpawnThingTip".Translate();
         public override BuildableDef PlacingDef => Designator_SpawnThing.thing;
@@ -109,7 +109,7 @@ namespace QuestEditor_Library
                         selectedStuff => this.SelectThing(def, selectedStuff),
                         selectedStuff => selectedStuff.graphic?.Color ?? Color.white,
                         (selectedStuff, rect) => Widgets.DefIcon(rect, selectedStuff, null)),
-                    "SelectStuff".Translate()));
+                    "CQF_PawnEditor_SelectStuff".Translate()));
                 return;
             }
             this.SelectThing(def, null);

@@ -16,7 +16,7 @@ namespace QuestEditor_Library
             this.useMouseIcon = true;
         }
         public override Color IconDrawColor => terrain?.DrawColor ?? base.IconDrawColor;
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override DrawStyleCategoryDef DrawStyleCategory
         {
             get

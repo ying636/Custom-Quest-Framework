@@ -328,7 +328,7 @@ namespace QuestEditor_Library
             if (selected == null && recipeSelected == null && (current!.Recipe != null || current.Template != null))
             {
                 placeOnMapRect = new Rect(rect.x, y, rect.width, 34f);
-                if (CQFUIStyle.ButtonText(placeOnMapRect, "CQF_EntityBook_PlaceOnMap".Translate(), active: Find.CurrentMap != null && DebugSettings.godMode)) BeginMapPlacement();
+                if (CQFUIStyle.ButtonText(placeOnMapRect, "CQF_EntityBook_PlaceOnMap".Translate(), active: Find.CurrentMap != null && Prefs.DevMode)) BeginMapPlacement();
                 TooltipHandler.TipRegion(placeOnMapRect, "CQF_EntityBook_PlaceOnMapTip".Translate());
             }
         }
@@ -498,7 +498,7 @@ namespace QuestEditor_Library
 
         private void BeginMapPlacement()
         {
-            if (!HasVisibleSelection || Find.CurrentMap == null || !DebugSettings.godMode) return;
+            if (!HasVisibleSelection || Find.CurrentMap == null || !Prefs.DevMode) return;
             try
             {
                 Find.WindowStack.Add(new Dialog_CQFEntityRecipe(CreateCurrentRecipe(), accepted: recipe =>

@@ -59,23 +59,25 @@ internal static class ThingTransformChecks
             Designator targetBook = (Designator)RuntimeHelpers.GetUninitializedObject(editor.GetType("QuestEditor_Library.Designator_CQFTargetKeyBook")!);
             Designator[] tools = { move, rotate, signalBook, targetBook };
             MethodInfo placement = moveType.BaseType!.GetMethod("GetPlacementReport", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            Designator[] categoryTools = XDocument.Load(Path.Combine(gameRoot, "Mods", "CQF", "1.7", "Optional", "Editor", "Defs", "CQF_MapEditing.xml"))
+                .Descendants("specialDesignatorClasses").Elements("li")
+                .Select(node => (Designator)RuntimeHelpers.GetUninitializedObject(editor.GetType(node.Value, true)!)).ToArray();
             Thing thing = MakeThing(new IntVec2(2, 3), new IntVec3(5, 0, 5));
             devMode.SetValue(prefs, false);
             DebugSettings.godMode = false;
+            Check(categoryTools.Length > 0 && categoryTools.All(tool => !tool.Visible), "CQF architect tools are hidden outside developer mode");
             Check(tools.All(tool => !tool.Visible && !tool.CanRemainSelected()) && !move.CanDesignateThing(thing).Accepted,
-                "move, rotate and both key books are hidden without god mode");
+                "move, rotate and both key books are hidden outside developer mode");
             devMode.SetValue(prefs, true);
-            Check(tools.All(tool => !tool.Visible) && !move.CanDesignateThing(thing).Accepted,
-                "developer mode alone does not expose god-mode tools");
-            DebugSettings.godMode = true;
+            Check(categoryTools.All(tool => tool.Visible), "developer mode alone exposes all " + categoryTools.Length + " CQF architect tools");
             Check(tools.All(tool => tool.Visible && tool.CanRemainSelected()) && move.CanDesignateThing(thing).Accepted,
-                "god mode exposes all four tools and permits thing selection");
+                "developer mode alone exposes all four tools and permits thing selection");
             move.DesignateThing(thing);
-            DebugSettings.godMode = false;
+            devMode.SetValue(prefs, false);
             Check(!move.CanRemainSelected() && !move.CanDesignateCell(thing.Position).Accepted,
-                "turning off god mode disables a pending move destination");
+                "turning off developer mode disables a pending move destination");
             move.Deselected();
-            DebugSettings.godMode = true;
+            devMode.SetValue(prefs, true);
             Check(move.DrawStyleCategory == null && rotate.DrawStyleCategory == null, "tools use single clicks instead of area dragging");
             Check(Report(new IntVec3(5, 0, 5), Rot4.North).Accepted, "multi-cell thing can stay in its original footprint");
             Check(Report(new IntVec3(8, 0, 8), Rot4.North).Accepted, "multi-cell thing can move to a free destination");

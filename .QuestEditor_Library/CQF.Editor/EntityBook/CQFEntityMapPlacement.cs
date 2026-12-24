@@ -8,7 +8,7 @@ namespace QuestEditor_Library
         public static void Begin(PawnSpawnData recipe, Quest? quest = null)
         {
             Map map = Find.CurrentMap ?? throw new InvalidOperationException("CQF_EntityBook_MapRequired".Translate());
-            if (Current.Game == null || !DebugSettings.godMode)
+            if (Current.Game == null || !Prefs.DevMode)
                 throw new InvalidOperationException("CQF_EntityBook_MapRequired".Translate());
             if (!recipe.CanSaveToMap()) throw new InvalidOperationException("CQF_EntityBook_InvalidRecipe".Translate());
             PawnSpawnData working = CQFEntityRecipeStore.Copy(recipe);
@@ -20,7 +20,7 @@ namespace QuestEditor_Library
 
         public static AcceptanceReport CanPlace(IntVec3 cell, Map map, PawnSpawnData? recipe, Spawner? existingMarker = null)
         {
-            if (Current.Game == null || !DebugSettings.godMode || !ReferenceEquals(Find.CurrentMap, map) || map.Disposed)
+            if (Current.Game == null || !Prefs.DevMode || !ReferenceEquals(Find.CurrentMap, map) || map.Disposed)
                 return "CQF_EntityBook_MapRequired".Translate().ToString();
             if (!cell.InBounds(map))
                 return "CQF_EntityBook_PlacementBlocked".Translate().ToString();

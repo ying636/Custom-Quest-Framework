@@ -25,7 +25,7 @@ namespace QuestEditor_Library
             }
         }
         public override bool DragDrawMeasurements => true;
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override IEnumerable<FloatMenuOption> RightClickFloatMenuOptions
         {
             get

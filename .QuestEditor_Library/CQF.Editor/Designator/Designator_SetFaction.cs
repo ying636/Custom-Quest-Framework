@@ -30,7 +30,7 @@ namespace QuestEditor_Library
             }
             base.DrawIcon(rect, buttonMat, parms);
         }
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override DrawStyleCategoryDef DrawStyleCategory
         {
             get

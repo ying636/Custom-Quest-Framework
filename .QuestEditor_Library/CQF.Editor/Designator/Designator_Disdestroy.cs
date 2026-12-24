@@ -18,7 +18,7 @@ namespace QuestEditor_Library
             this.defaultDesc = "QE_Designator_Disdestroy_Desc".Translate();
             this.useMouseIcon = true;
         }
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override DrawStyleCategoryDef DrawStyleCategory
         {
             get

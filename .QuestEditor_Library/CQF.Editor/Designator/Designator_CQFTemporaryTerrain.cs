@@ -16,7 +16,7 @@ namespace QuestEditor_Library
         public override string Label => "CQF_TemporaryTerrain".Translate(
             this.terrain?.LabelCap.ToString() ?? "CQF_ClearTemporaryTerrain".Translate().ToString());
         public override Color IconDrawColor => this.terrain?.DrawColor ?? base.IconDrawColor;
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override bool DragDrawMeasurements => true;
         public override DrawStyleCategoryDef DrawStyleCategory => QEDefOf.CQF_Areas;
         public override IEnumerable<FloatMenuOption> RightClickFloatMenuOptions

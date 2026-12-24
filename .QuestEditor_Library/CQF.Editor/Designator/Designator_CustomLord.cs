@@ -17,7 +17,7 @@ namespace QuestEditor_Library
             this.defaultDesc = "DesignatorLordDesc".Translate();
             this.tutorTag = "Lord";
         }
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override void ProcessInput(UnityEngine.Event ev)
         {
             Find.WindowStack.Add(new Window_CustomLord(Find.CurrentMap));

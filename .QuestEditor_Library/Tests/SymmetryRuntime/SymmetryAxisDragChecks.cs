@@ -98,10 +98,10 @@ internal sealed class SymmetryAxisDragChecks
             start = drag.HandleRect(1).center;
             Fire(EventType.MouseDown, start);
             Fire(EventType.MouseDrag, start + Vector2.right * scale * 2f);
-            DebugSettings.godMode = false;
+            Prefs.DevMode = false;
             Fire(EventType.Repaint, start, runManager: false);
-            check(!drag.IsDragging && settings.axisX == -1, "leaving god mode cancels a pending drag");
-            DebugSettings.godMode = true;
+            check(!drag.IsDragging && settings.axisX == -1, "leaving developer mode cancels a pending drag");
+            Prefs.DevMode = true;
             start = drag.HandleRect(1).center;
             Fire(EventType.MouseDown, start);
             Fire(EventType.MouseDrag, start + Vector2.right * scale * 2f);
@@ -121,7 +121,7 @@ internal sealed class SymmetryAxisDragChecks
         finally
         {
             Event.current = original;
-            DebugSettings.godMode = true;
+            Prefs.DevMode = true;
             settings.showAxes = true;
         }
     }

@@ -36,7 +36,7 @@ public sealed class SymmetryChecksDriver : MonoBehaviour
                 Prefs.DevMode = true;
                 this.oldEdgeScroll = Prefs.EdgeScreenScroll;
                 Prefs.EdgeScreenScroll = false;
-                DebugSettings.godMode = true;
+                DebugSettings.godMode = false;
                 QuestEditor_CustomQuestMap.GenerateMap(new IntVec3(81, 1, 81));
                 this.stage = 2;
                 return;

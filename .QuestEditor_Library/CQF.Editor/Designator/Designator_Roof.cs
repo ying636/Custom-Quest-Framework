@@ -16,7 +16,7 @@ namespace QuestEditor_Library
             this.defaultDesc = "Designator_TerrainAndRoofDesc".Translate();
             this.useMouseIcon = true;
         }
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override DrawStyleCategoryDef DrawStyleCategory
         {
             get
