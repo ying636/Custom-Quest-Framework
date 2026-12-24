@@ -223,7 +223,7 @@ namespace QuestEditor_Library
                             {
                                 this.reserveThing.stuff = s;
                                 this.reserveThing.hitPoint = (int)(t.BaseMaxHitPoints * (s.stuffProps.statFactors.Find(s2 => s2.stat == StatDefOf.MaxHitPoints)is StatModifier stat ? stat.value : 1f));
-                            }, t2 => t2.graphic?.Color ?? Color.white, (d, r) => Widgets.DefIcon(r, d, null)), "SelectStuff".Translate()));
+                            }, t2 => t2.graphic?.Color ?? Color.white, (d, r) => Widgets.DefIcon(r, d, null)), "CQF_PawnEditor_SelectStuff".Translate()));
                         }
                     }, t => t.graphic?.Color ?? Color.white), "Select".Translate()));
                 }));

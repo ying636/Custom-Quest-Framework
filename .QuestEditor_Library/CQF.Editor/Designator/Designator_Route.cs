@@ -28,7 +28,7 @@ namespace QuestEditor_Library
                 return this.routePoint;
             }
         }
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override void DesignateSingleCell(IntVec3 loc)
         {
             if (loc.InBounds(Find.CurrentMap))

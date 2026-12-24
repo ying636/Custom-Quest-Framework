@@ -24,7 +24,7 @@ namespace QuestEditor_Library
                 return base.Label + $"({text})";
             }
         }
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override DrawStyleCategoryDef DrawStyleCategory
         {
             get

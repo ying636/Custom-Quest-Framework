@@ -17,7 +17,7 @@ namespace QuestEditor_Library
             useMouseIcon = true;
         }
 
-        public override bool Visible => CQFEditorBridge.IsLoaded && DebugSettings.godMode;
+        public override bool Visible => CQFEditorBridge.IsLoaded && Prefs.DevMode;
         public override BuildableDef PlacingDef => QEDefOf.QE_Spawner_Editor;
         public override ThingStyleDef? ThingStyleDefForPreview => null;
         public override ThingDef? StuffDef => null;

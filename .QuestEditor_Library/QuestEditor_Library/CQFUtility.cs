@@ -589,7 +589,7 @@ namespace QuestEditor_Library
                     {
                         this.stuff = s;
                         this.hitPoint = (int)(t.BaseMaxHitPoints * (s.stuffProps.statFactors.Find(s2 => s2.stat == StatDefOf.MaxHitPoints)is StatModifier stat ? stat.value : 1f));
-                    }, t2 => t2.graphic?.Color ?? Color.white), "SelectStuff".Translate()));
+                    }, t2 => t2.graphic?.Color ?? Color.white), "CQF_PawnEditor_SelectStuff".Translate()));
                 }
             }, t => t.graphic?.Color ?? Color.white), "Select".Translate()));
         }

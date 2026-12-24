@@ -106,7 +106,7 @@ namespace QuestEditor_Library
             {
                 yield return g;
             }
-            if (DebugSettings.godMode) 
+            if (Prefs.DevMode)
             {
                 yield return new Command_Action()
                 {

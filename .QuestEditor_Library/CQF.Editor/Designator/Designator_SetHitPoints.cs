@@ -16,7 +16,7 @@ namespace QuestEditor_Library
 
         public override string Label => "CQFSetHitPoints".Translate(this.ModeLabel);
 
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
 
         public override DrawStyleCategoryDef DrawStyleCategory => QEDefOf.CQF_Areas;
 

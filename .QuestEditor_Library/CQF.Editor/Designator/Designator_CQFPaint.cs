@@ -23,7 +23,7 @@ namespace QuestEditor_Library
 
         public override string Label => "CQF_Paint".Translate();
         public override Color IconDrawColor => this.color?.color ?? base.IconDrawColor;
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override bool DragDrawMeasurements => true;
         public override DrawStyleCategoryDef DrawStyleCategory => DrawStyleCategoryDefOf.Areas;
 
@@ -36,7 +36,7 @@ namespace QuestEditor_Library
             if (this.CheckCanInteract() && Find.CurrentMap is Map map)
                 Find.WindowStack.Add(new Dialog_CQFPaint(this.paintFloor, this.color, (floor, selectedColor) =>
                 {
-                    if (!DebugSettings.godMode || Find.CurrentMap != map) return;
+                    if (!Prefs.DevMode || Find.CurrentMap != map) return;
                     this.paintFloor = floor;
                     this.color = selectedColor;
                     this.icon = floor ? this.floorIcon : this.buildingIcon;

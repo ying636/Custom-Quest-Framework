@@ -36,8 +36,8 @@ namespace QuestEditor_Library
 
         internal object CQFSelectedObject => this.SelObject;
         internal Vector2 CQFSize => this.size;
-        public override bool IsVisible => CQFEditorBridge.IsLoaded && DebugSettings.godMode;
-        protected override bool StillValid => CQFEditorBridge.IsLoaded && DebugSettings.godMode;
+        public override bool IsVisible => CQFEditorBridge.IsLoaded && Prefs.DevMode;
+        protected override bool StillValid => CQFEditorBridge.IsLoaded && Prefs.DevMode;
 
         protected override void FillTab()
         {

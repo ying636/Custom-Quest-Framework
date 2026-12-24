@@ -702,7 +702,7 @@ namespace QuestEditor_Library
                 {
                     if (t.MadeFromStuff)
                     {
-                        Find.WindowStack.Add(new Dialog_Select<ThingDef>(new TextureSelectDrawer<ThingDef>(GenStuff.AllowedStuffsFor(t).ToList(), s => s.uiIcon, s => s.label, s => this.customThing = GameTools.MakeThingWithoutID(t, s), s => s.graphic?.Color ?? Color.white, (s, r) => Widgets.DefIcon(r, s, null)), "SelectStuff".Translate()));
+                        Find.WindowStack.Add(new Dialog_Select<ThingDef>(new TextureSelectDrawer<ThingDef>(GenStuff.AllowedStuffsFor(t).ToList(), s => s.uiIcon, s => s.label, s => this.customThing = GameTools.MakeThingWithoutID(t, s), s => s.graphic?.Color ?? Color.white, (s, r) => Widgets.DefIcon(r, s, null)), "CQF_PawnEditor_SelectStuff".Translate()));
                     }
                     else
                     {
@@ -796,7 +796,7 @@ namespace QuestEditor_Library
                 {
                     if (t.MadeFromStuff)
                     {
-                        Find.WindowStack.Add(new Dialog_Select<ThingDef>(new TextureSelectDrawer<ThingDef>(GenStuff.AllowedStuffsFor(t).ToList(), s => s.uiIcon, s => s.label, s => this.customThing = GameTools.MakeThingWithoutID(t, s), s => s.graphic?.Color ?? Color.white, (s, r) => Widgets.DefIcon(r, s, null)), "SelectStuff".Translate()));
+                        Find.WindowStack.Add(new Dialog_Select<ThingDef>(new TextureSelectDrawer<ThingDef>(GenStuff.AllowedStuffsFor(t).ToList(), s => s.uiIcon, s => s.label, s => this.customThing = GameTools.MakeThingWithoutID(t, s), s => s.graphic?.Color ?? Color.white, (s, r) => Widgets.DefIcon(r, s, null)), "CQF_PawnEditor_SelectStuff".Translate()));
                     }
                     else
                     {

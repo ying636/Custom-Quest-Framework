@@ -17,7 +17,7 @@ namespace QuestEditor_Library
             this.useMouseIcon = true;
         }
         public override string Desc => base.Desc + "\n" + "CQFToolsTip".Translate();
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override BuildableDef PlacingDef => thing;
 
         public override ThingStyleDef ThingStyleDefForPreview => null;
@@ -117,7 +117,7 @@ namespace QuestEditor_Library
                         selectedStuff => this.SelectThing(def, selectedStuff),
                         selectedStuff => selectedStuff.graphic?.Color ?? Color.white,
                         (selectedStuff, rect) => Widgets.DefIcon(rect, selectedStuff, null)),
-                    "SelectStuff".Translate()));
+                    "CQF_PawnEditor_SelectStuff".Translate()));
                 return;
             }
             this.SelectThing(def, null);

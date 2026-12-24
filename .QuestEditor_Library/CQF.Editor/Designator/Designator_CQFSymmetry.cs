@@ -12,7 +12,7 @@ namespace QuestEditor_Library
             this.icon = TexUI.RotRightTex;
         }
 
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
 
         public override void ProcessInput(Event ev)
         {

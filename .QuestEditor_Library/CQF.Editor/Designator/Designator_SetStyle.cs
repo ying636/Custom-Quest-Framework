@@ -23,7 +23,7 @@ namespace QuestEditor_Library
         public override string Label => clearStyle
             ? "CQF_ClearStyle".Translate()
             : "CQFSetStyle".Translate(this.Style?.label ?? "Null".Translate());
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override DrawStyleCategoryDef DrawStyleCategory
         {
             get

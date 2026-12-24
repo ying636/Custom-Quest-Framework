@@ -16,7 +16,7 @@ namespace QuestEditor_Library
 
         public override string Label => "CQFSetPlantGrowth".Translate(this.growthPercentage);
 
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
 
         public override DrawStyleCategoryDef DrawStyleCategory => QEDefOf.CQF_Areas;
 

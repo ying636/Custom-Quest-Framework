@@ -227,7 +227,8 @@ public sealed class EntityBookChecksDriver : MonoBehaviour
         Check(!Waylith.EngineApplication.Instance.Headless && Waylith.EngineApplication.Instance.RenderContext != null
             && !Waylith.EngineApplication.Instance.RenderContext.IsFramebufferMinimized(), "the hidden native game has a live framebuffer for DevTools screenshots");
         DebugSettings.pauseOnError = false;
-        DebugSettings.godMode = true;
+        Prefs.DevMode = true;
+        DebugSettings.godMode = false;
         CloseLogWindows();
         devtools = new EntityBookDevtools(Path.Combine(Root, "DevToolsEntityBook"));
         rehearsal = Find.CurrentMap.mapPawns.FreeColonistsSpawned.First();

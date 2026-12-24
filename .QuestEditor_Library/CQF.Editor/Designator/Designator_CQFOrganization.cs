@@ -11,7 +11,7 @@ public sealed class Designator_CQFOrganization : Designator
         this.icon = Designator_CustomLord.icon_Lord;
     }
 
-    public override bool Visible => CQFEditorBridge.IsLoaded && DebugSettings.godMode;
+    public override bool Visible => CQFEditorBridge.IsLoaded && Prefs.DevMode;
 
     public override void ProcessInput(UnityEngine.Event ev)
     {

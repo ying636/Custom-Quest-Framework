@@ -6,7 +6,7 @@ namespace QuestEditor_Library
     {
         public MapComponent_CQFSymmetrySettings(Map map) : base(map) { }
 
-        public bool Active => this.enabled && DebugSettings.godMode && this.Axes != 0;
+        public bool Active => this.enabled && Prefs.DevMode && this.Axes != 0;
         public int Axes => (this.mirrorX ? 1 : 0) | (this.mirrorZ ? 2 : 0);
         public int AxisX => this.axisX < 0 ? this.map.Size.x - 1 : this.axisX;
         public int AxisZ => this.axisZ < 0 ? this.map.Size.z - 1 : this.axisZ;

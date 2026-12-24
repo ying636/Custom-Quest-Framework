@@ -14,7 +14,7 @@ namespace QuestEditor_Library
         }
 
         public override string Label => (this.sand ? "CQF_SandDepth" : "CQF_SnowDepth").Translate(this.percent);
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
         public override bool DragDrawMeasurements => true;
         public override DrawStyleCategoryDef DrawStyleCategory => QEDefOf.CQF_Areas;
         public override IEnumerable<FloatMenuOption> RightClickFloatMenuOptions

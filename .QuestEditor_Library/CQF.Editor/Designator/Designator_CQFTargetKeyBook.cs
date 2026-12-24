@@ -12,7 +12,7 @@ namespace QuestEditor_Library
             this.icon = TexButton.OpenDebugActionsMenu;
         }
 
-        public override bool Visible => CQFEditorBridge.IsLoaded && DebugSettings.godMode;
+        public override bool Visible => CQFEditorBridge.IsLoaded && Prefs.DevMode;
 
         public override bool CanRemainSelected() => this.Visible;
 

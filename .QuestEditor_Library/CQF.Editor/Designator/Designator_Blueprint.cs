@@ -27,7 +27,7 @@ namespace QuestEditor_Library
 
         public Rot4 CurrentRotation => this.rotation;
 
-        public override bool Visible => DebugSettings.godMode;
+        public override bool Visible => Prefs.DevMode;
 
         public override DrawStyleCategoryDef DrawStyleCategory => null;
 

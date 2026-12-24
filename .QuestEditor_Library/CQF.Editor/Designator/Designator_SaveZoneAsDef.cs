@@ -16,7 +16,7 @@ namespace QuestEditor_Library
         }
         public override string Label => ("Designator_" + this.saveMode.ToString()).Translate();
         public override string Desc => ("Designator_" + this.saveMode.ToString() + "Desc").Translate();
-        public override bool Visible => DebugSettings.godMode; 
+        public override bool Visible => Prefs.DevMode;
         public override bool DragDrawMeasurements => true;
         public override DrawStyleCategoryDef DrawStyleCategory
         {
