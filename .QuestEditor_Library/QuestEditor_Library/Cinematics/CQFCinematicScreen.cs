@@ -16,7 +16,7 @@ public sealed class CQFCinematicScreen : Window
         closeOnCancel = false;
         preventCameraMotion = instance.LockInput;
         absorbInputAroundWindow = instance.LockInput;
-        forcePause = instance.PauseGame;
+        forcePause = instance.IsPreview || instance.PauseGame || instance.PreviewPaused;
         focusWhenOpened = instance.LockInput;
         soundAppear = null;
         soundClose = null;

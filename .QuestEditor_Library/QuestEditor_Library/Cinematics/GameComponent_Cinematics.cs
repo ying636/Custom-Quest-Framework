@@ -68,7 +68,7 @@ public sealed class GameComponent_Cinematics : GameComponent, ISignalReceiver
     {
         ValidateManualControl(instance);
         instance.SetPreviewPaused(paused);
-        if (screen != null) screen.forcePause = instance.PauseGame || paused;
+        if (screen != null) screen.forcePause = instance.IsPreview || instance.PauseGame || paused;
         lastUpdate = Time.realtimeSinceStartup;
     }
 
@@ -79,9 +79,17 @@ public sealed class GameComponent_Cinematics : GameComponent, ISignalReceiver
             throw new ArgumentOutOfRangeException(nameof(seconds));
         SetPreviewPaused(instance, true);
         int ticks = instance.ConsumeControlTicks(seconds);
-        if (!instance.IsPreview)
-            for (int tick = 0; tick < ticks && ReferenceEquals(active, instance); tick++) Find.TickManager.DoSingleTick();
-        if (ReferenceEquals(active, instance)) AdvanceActive(seconds, ticks);
+        if (instance.IsPreview) AdvanceActive(seconds, ticks);
+        else
+        {
+            int advanced = 0;
+            while (advanced < ticks && ReferenceEquals(active, instance) && !instance.PauseGame && Find.TickManager.CurTimeSpeed != TimeSpeed.Paused)
+            {
+                Find.TickManager.DoSingleTick();
+                advanced++;
+            }
+            if (ReferenceEquals(active, instance)) AdvanceActive(seconds, advanced);
+        }
     }
 
     public override void StartedNewGame() => Find.SignalManager.RegisterReceiver(this);
@@ -118,7 +126,6 @@ public sealed class GameComponent_Cinematics : GameComponent, ISignalReceiver
             {
                 active.Start();
                 screen = new CQFCinematicScreen(this, active);
-                screen.forcePause = active.PauseGame || active.PreviewPaused;
                 Find.WindowStack.Add(screen);
                 EnsureLifetime();
             }

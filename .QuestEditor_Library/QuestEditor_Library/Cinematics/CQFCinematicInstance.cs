@@ -19,11 +19,11 @@ public sealed class CQFCinematicInstance : IExposable
         isPreview = preview;
         Map fallbackMap = targets.Values.Select(target => target.Map).FirstOrDefault(candidate => candidate != null) ?? Find.CurrentMap;
         if (fallbackMap == null) throw new InvalidOperationException("[CQF] A cinematic requires an active map.");
-        targets = definition.ResolveBindings(fallbackMap, targets, quest);
+        HashSet<string> referenced = definition.GetReferencedTargetKeys();
+        targets = definition.ResolveBindings(fallbackMap, targets, quest, referenced);
         parameters = targets.Select(pair => new CQFCinematicTarget(pair.Key, pair.Value)).ToList();
         IEnumerable<Map> availableMaps = Current.Game.Maps;
         if (GameComponent_MapManager.Instance != null) availableMaps = availableMaps.Concat(GameComponent_MapManager.Instance.HibernatingMaps);
-        HashSet<string> referenced = definition.GetReferencedTargetKeys();
         Map? selectedMap = definition.roles.Where(role => referenced.Contains(role.key))
             .Select(role => targets[role.key])
             .Select(target => target.Map ?? availableMaps.FirstOrDefault(candidate => !candidate.Disposed
@@ -95,10 +95,10 @@ public sealed class CQFCinematicInstance : IExposable
         if (map == null || map.Disposed) throw new InvalidOperationException("[CQF] Cinematic map no longer exists.");
         GameComponent_MapManager.Instance?.Activate(map);
         Current.Game.CurrentMap = map;
-        for (int index = 0; index < steps.Count; index++)
+        if (state.cursor < steps.Count && state.cursor < state.children.Count)
         {
-            CQFCinematicStepState child = state.Child(index);
-            if (child.entered && !child.completed) steps[index].Restore(Context, child);
+            CQFCinematicStepState child = state.children[state.cursor];
+            if (child.entered && !child.completed) steps[state.cursor].Restore(Context, child);
         }
     }
 
@@ -127,9 +127,11 @@ public sealed class CQFCinematicInstance : IExposable
         outcome = result;
         try
         {
-            for (int index = 0; index < steps.Count; index++)
+            for (int index = 0; index < state.children.Count && index < steps.Count; index++)
             {
-                try { steps[index].Cancel(Context, state.Child(index)); }
+                CQFCinematicStepState child = state.children[index];
+                if (!child.entered || child.completed) continue;
+                try { steps[index].Cancel(Context, child); }
                 catch (Exception error)
                 {
                     outcome = CQFCinematicOutcome.Failed;
@@ -146,12 +148,16 @@ public sealed class CQFCinematicInstance : IExposable
         }
         finally
         {
+            CQFCinematicPresentation finalView = presentation;
             presentation = new CQFCinematicPresentation();
             if (restoreView && restoreCamera && cameraCaptured && originalMap != null && !originalMap.Disposed && Current.Game != null)
             {
                 Current.Game.CurrentMap = originalMap;
                 Find.CameraDriver.SetRootPosAndSize(originalCamera, originalSize);
             }
+            else if (restoreView && !restoreCamera && outcome == CQFCinematicOutcome.Completed && finalView.HasCamera
+                && IsCurrentGame && Find.CurrentMap == map && !map.Disposed)
+                Find.CameraDriver.SetRootPosAndSize(finalView.CameraPosition, finalView.CameraSize);
         }
     }
 

@@ -46,6 +46,7 @@ public sealed class CQFCinematicDef : Def, ISaveable
     public HashSet<string> GetReferencedTargetKeys(IEnumerable<string>? candidates = null)
     {
         HashSet<string> known = new(candidates ?? bindings.Select(binding => binding.key).Concat(roles.Select(role => role.key)), StringComparer.Ordinal);
+        if (known.Count == 0) return known;
         XElement content = new("cinematic", CQFSerialization.SaveList_Saveable(steps, "steps"),
             CQFSerialization.SaveList_Saveable(skipActions, "skipActions"));
         return new HashSet<string>(content.Descendants().Where(element => !element.HasElements)
@@ -53,9 +54,11 @@ public sealed class CQFCinematicDef : Def, ISaveable
     }
 
     public Dictionary<string, TargetInfo> ResolveBindings(Map fallbackMap, IDictionary<string, TargetInfo>? overrides = null, Quest? quest = null)
+        => ResolveBindings(fallbackMap, overrides, quest, GetReferencedTargetKeys());
+
+    internal Dictionary<string, TargetInfo> ResolveBindings(Map fallbackMap, IDictionary<string, TargetInfo>? overrides, Quest? quest, HashSet<string> referenced)
     {
         Dictionary<string, TargetInfo> result = new(StringComparer.Ordinal);
-        HashSet<string> referenced = GetReferencedTargetKeys();
         HashSet<string> roleKeys = new(StringComparer.Ordinal);
         foreach (CQFCinematicRole role in roles)
         {

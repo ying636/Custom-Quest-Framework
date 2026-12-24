@@ -53,6 +53,18 @@ internal static class Program
         state = new();
         Check(!wait.Advance(context, state, 100f, 0), "game-time wait ignores real time while paused");
         Check(!wait.Advance(context, state, 0f, 59) && wait.Advance(context, state, 0f, 1), "game-time wait ends at exactly sixty ticks");
+        state = new();
+        for (int tick = 1; tick < 60; tick++)
+        {
+            if (wait.Advance(context, state, 0f, 1)) throw new InvalidOperationException("Wait ended early at tick " + tick);
+            if (tick == 30) state = RoundTrip(state);
+        }
+        Check(wait.Advance(context, state, 0f, 1) && state.elapsed == 1f, "sixty individual game ticks equal one second across a save");
+        state = new();
+        wait.duration = 600f;
+        for (int tick = 1; tick < 36000; tick++)
+            if (wait.Advance(context, state, 0f, 1)) throw new InvalidOperationException("Long wait ended early at tick " + tick);
+        Check(wait.Advance(context, state, 0f, 1) && state.elapsed == 600f, "long sequences do not drift by a game tick");
         CQFCinematicStep_Sequence sequence = new() { steps = new() { new CQFCinematicStep_Wait { duration = 1f }, new CQFCinematicStep_Wait { duration = 1f } } };
         state = new();
         Check(!sequence.Advance(context, state, 1f, 0) && state.Child(1).elapsed == 0f, "sequence never credits the same frame to two timed steps");
@@ -167,6 +179,19 @@ internal static class Program
         Check(!pause.Advance(context, pauseState, 0.25f, 0) && !pauseState.flag
             && pause.Advance(context, pauseState, 0.25f, 0), "preview preserves hit-stop duration without changing live game speed");
         Check(string.IsNullOrEmpty(new CQFCinematicStep_Explosion().instigatorKey), "unattributed explosions do not require a trigger pawn");
+        CQFCinematicContext live = Context();
+        Map targetMap = (Map)RuntimeHelpers.GetUninitializedObject(typeof(Map));
+        targetMap.info = new MapInfo { Size = new IntVec3(10, 1, 10) };
+        Set(live.Instance, "map", targetMap);
+        live.Targets["Position"] = new TargetInfo(new IntVec3(4, 0, 4), targetMap);
+        Throws<InvalidOperationException>(() => new CQFCinematicStep_Explosion { instigatorKey = "Position" }.Advance(live, new(), 0f, 0),
+            "a cell cannot silently replace a missing explosion instigator");
+        CQFCinematicStepState pending = new();
+        Set(live.Instance, "state", pending);
+        Set(live.Instance, "steps", new List<CQFCinematicStep> { new CQFCinematicStep_Wait(), new CQFCinematicStep_PawnLaunch() });
+        live.Instance.Advance(0f, 0);
+        live.Instance.Finish(CQFCinematicOutcome.Cancelled, false);
+        Check(pending.children.Count == 1 && pending.children[0].completed, "cancellation releases the active step without allocating future steps");
         CinematicProbeAction.Count = 0;
         CQFCinematicStep_Parallel preview = new() { steps = new() { new CQFCinematicStep_Actions { actions = new() { new CinematicProbeAction() } }, new CQFCinematicStep_PawnMove(), new CQFCinematicStep_PawnLaunch(), new CQFCinematicStep_Explosion(), new CQFCinematicStep_Dialog(), new CQFCinematicStep_WaitSignal(), new CQFCinematicStep_Wait { duration = 0f } } };
         Check(preview.Advance(context, new(), 0f, 0) && CinematicProbeAction.Count == 0, "preview skips actions, world damage, forced launches, actors, dialogs and external waits");
@@ -213,6 +238,15 @@ internal static class Program
         definition.steps = new() { new CQFCinematicStep_TimeControl { speed = TimeSpeed.Paused } };
         Check(!definition.ConfigErrors().Any(), "a real-time pause control is valid in a force-paused cinematic");
         definition.pauseGame = false;
+        ThingDef flyer = (ThingDef)RuntimeHelpers.GetUninitializedObject(typeof(ThingDef));
+        flyer.thingClass = typeof(RimWorld.PawnFlyer);
+        flyer.pawnFlyer = new PawnFlyerProperties();
+        Check(CQFCinematicStep_PawnLaunch.IsFlyer(flyer), "a native flyer with default timing is selectable");
+        flyer.pawnFlyer.flightSpeed = 0f;
+        Check(!CQFCinematicStep_PawnLaunch.IsFlyer(flyer), "zero flight speed is rejected before despawning the actor");
+        flyer.pawnFlyer.flightSpeed = 12f;
+        flyer.pawnFlyer.flightDurationMin = float.NaN;
+        Check(!CQFCinematicStep_PawnLaunch.IsFlyer(flyer), "invalid minimum flight time is rejected before takeoff");
         definition.steps = new() { new CQFCinematicStep_TimeControl { speed = TimeSpeed.Paused, clock = CQFCinematicClock.GameTime } };
         Check(definition.ConfigErrors().Any(error => error.Contains("real-time clock")), "time-control steps cannot wait on a clock they may pause");
         CQFCinematicStep_Sequence cycle = new(); cycle.steps.Add(cycle);

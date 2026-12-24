@@ -53,7 +53,7 @@ public sealed class CQFCinematicStep_TimeControl : CQFCinematicStep
 
     private void ApplySpeed()
     {
-        if (Current.Game != null) Find.TickManager.CurTimeSpeed = speed;
+        if (Current.Game != null && Find.TickManager.CurTimeSpeed != speed) Find.TickManager.CurTimeSpeed = speed;
     }
 
     public TimeSpeed speed = TimeSpeed.Normal;

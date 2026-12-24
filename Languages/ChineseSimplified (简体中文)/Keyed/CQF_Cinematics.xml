@@ -258,6 +258,8 @@
   <CQF_Cinematic_RecordLaunch>记录击飞路线</CQF_Cinematic_RecordLaunch>
   <CQF_Cinematic_PickExplosionTarget>选择爆炸中心</CQF_Cinematic_PickExplosionTarget>
   <CQF_Cinematic_Field_instigatorKey>施术者目标</CQF_Cinematic_Field_instigatorKey>
+  <CQF_Cinematic_Field_damageDef>伤害类型</CQF_Cinematic_Field_damageDef>
+  <CQF_Cinematic_Field_explosionSound>音效定义</CQF_Cinematic_Field_explosionSound>
   <CQF_Cinematic_Field_radius>爆炸半径</CQF_Cinematic_Field_radius>
   <CQF_Cinematic_Field_damageAmount>伤害</CQF_Cinematic_Field_damageAmount>
   <CQF_Cinematic_Field_armorPenetration>护甲穿透</CQF_Cinematic_Field_armorPenetration>

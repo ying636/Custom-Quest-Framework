@@ -19,7 +19,12 @@ public abstract class CQFCinematicStep : IExposable, ISaveable
             Prepare(context, state);
             if (context.Instance.Outcome != CQFCinematicOutcome.Playing) return false;
             if (state.completed) return true;
-            state.elapsed += clock == CQFCinematicClock.RealTime ? realSeconds : gameTicks / 60f;
+            if (clock == CQFCinematicClock.RealTime) state.elapsed += realSeconds;
+            else if (gameTicks > 0)
+            {
+                state.elapsedTicks += gameTicks;
+                state.elapsed = state.elapsedTicks / 60f;
+            }
             if (!OnUpdate(context, state, realSeconds, gameTicks)) return false;
             state.completed = true;
             OnExit(context, state, false);

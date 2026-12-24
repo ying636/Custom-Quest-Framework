@@ -258,6 +258,8 @@
   <CQF_Cinematic_RecordLaunch>Record launch path</CQF_Cinematic_RecordLaunch>
   <CQF_Cinematic_PickExplosionTarget>Pick blast center</CQF_Cinematic_PickExplosionTarget>
   <CQF_Cinematic_Field_instigatorKey>Instigator target</CQF_Cinematic_Field_instigatorKey>
+  <CQF_Cinematic_Field_damageDef>Damage type</CQF_Cinematic_Field_damageDef>
+  <CQF_Cinematic_Field_explosionSound>Sound definition</CQF_Cinematic_Field_explosionSound>
   <CQF_Cinematic_Field_radius>Blast radius</CQF_Cinematic_Field_radius>
   <CQF_Cinematic_Field_damageAmount>Damage</CQF_Cinematic_Field_damageAmount>
   <CQF_Cinematic_Field_armorPenetration>Armor penetration</CQF_Cinematic_Field_armorPenetration>

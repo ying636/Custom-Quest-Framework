@@ -25,6 +25,8 @@ public sealed class CQFCinematicStep_PawnLaunch : CQFCinematicStep
     }
 
     public static bool IsFlyer(ThingDef? def) => def?.pawnFlyer != null && def.thingClass != null
+        && def.pawnFlyer.flightSpeed > 0f && !float.IsInfinity(def.pawnFlyer.flightSpeed)
+        && def.pawnFlyer.flightDurationMin >= 0f && !float.IsInfinity(def.pawnFlyer.flightDurationMin)
         && !def.thingClass.IsAbstract && typeof(PawnFlyer).IsAssignableFrom(def.thingClass);
 
     public override void ExposeData()
@@ -54,7 +56,7 @@ public sealed class CQFCinematicStep_PawnLaunch : CQFCinematicStep
         state.vector = destination.Cell.ToVector3();
         PawnFlyer flyer = PawnFlyer.MakeFlyer(flyingDef, pawn, destination.Cell, flightEffecterDef, landingSound, flyWithCarriedThing);
         GenSpawn.Spawn(flyer, launchCell, context.Map);
-        state.flag = true;
+        state.intValue = flyer.thingIDNumber;
     }
 
     protected override bool OnUpdate(CQFCinematicContext context, CQFCinematicStepState state, float realSeconds, int gameTicks)
@@ -64,8 +66,13 @@ public sealed class CQFCinematicStep_PawnLaunch : CQFCinematicStep
         if (pawn.Spawned)
         {
             if (pawn.Map != context.Map) throw new InvalidOperationException("CQF cinematic launched pawn landed on another map: " + pawnKey);
-            if (pawn.Position.DistanceToSquared(state.vector.ToIntVec3()) <= 16) return true;
+            if (pawn.Position.DistanceToSquared(state.vector.ToIntVec3()) > 16)
+                throw new InvalidOperationException("CQF cinematic launched pawn landed outside the destination area: " + pawnKey);
+            return true;
         }
+        if (pawn.ParentHolder is not PawnFlyer flyer || flyer.thingIDNumber != state.intValue
+            || flyer.FlyingPawn != pawn || !flyer.Spawned || flyer.Map != context.Map)
+            throw new InvalidOperationException("CQF cinematic pawn flight was interrupted: " + pawnKey);
         if (state.elapsed >= timeout) throw new TimeoutException("CQF cinematic pawn launch timed out: " + pawnKey);
         return false;
     }

@@ -31,7 +31,6 @@ public sealed class Window_CinematicRoles : Window
         using CQFUIScope scope = new(inRect.width, inRect.height);
         Widgets.Label(new Rect(0f, 0f, inRect.width - 28f, 28f), "CQF_Cinematic_ActorBindings".Translate().Colorize(CQFUIStyle.Accent));
         TooltipHandler.TipRegion(new Rect(0f, 0f, inRect.width - 28f, 28f), "CQF_Cinematic_ActorBindings_Tip".Translate());
-        owner.Project.EnsureRoles();
         List<CQFCinematicRole> roles = owner.Project.Definition.roles;
         Rect viewport = new(0f, 34f, inRect.width, Mathf.Max(30f, inRect.height - 34f));
         Rect content = new(0f, 0f, viewport.width - 18f, Mathf.Max(viewport.height, contentHeight));
@@ -49,7 +48,7 @@ public sealed class Window_CinematicRoles : Window
             foreach (CQFCinematicRole role in roles)
             {
                 Rect rect = new(0f, y, content.width, 30f);
-                if (CQFUIStyle.ButtonText(rect, owner.Project.RoleLabel(role.key), overrideTextAnchor: TextAnchor.MiddleLeft)) selectedKey = role.key;
+                if (CQFUIStyle.ButtonText(rect, role.DisplayName, overrideTextAnchor: TextAnchor.MiddleLeft)) selectedKey = role.key;
                 y += 36f;
             }
             y += 8f;

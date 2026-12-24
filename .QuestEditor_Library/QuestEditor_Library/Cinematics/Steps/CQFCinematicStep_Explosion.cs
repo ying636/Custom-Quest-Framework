@@ -48,8 +48,13 @@ public sealed class CQFCinematicStep_Explosion : CQFCinematicStep
         TargetInfo target = context.ResolveTarget(targetKey);
         if (!target.IsValid || target.Map != context.Map || !target.Cell.InBounds(context.Map))
             throw new InvalidOperationException("CQF cinematic explosion target is missing or on another map: " + targetKey);
-        Thing? instigator = string.IsNullOrWhiteSpace(instigatorKey) ? null : context.ResolveTarget(instigatorKey).Thing;
-        state.vector = target.Cell.ToVector3();
+        Thing? instigator = null;
+        if (!string.IsNullOrWhiteSpace(instigatorKey))
+        {
+            instigator = context.ResolveTarget(instigatorKey).Thing;
+            if (instigator == null || instigator.Destroyed)
+                throw new InvalidOperationException("CQF cinematic explosion instigator is missing: " + instigatorKey);
+        }
         GenExplosion.DoExplosion(target.Cell, context.Map, radius, damageDef, instigator, damageAmount,
             armorPenetration, explosionSound, chanceToStartFire: chanceToStartFire,
             damageFalloff: damageFalloff, screenShakeFactor: screenShakeFactor);

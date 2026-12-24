@@ -250,6 +250,10 @@ public sealed class Window_CinematicInspector : Window
                 string label = value is Def definition ? DefinitionLabel(definition) : "CQF_Cinematic_None".Translate().ToString();
                 if (Button(ref y, width, ("CQF_Cinematic_Field_" + field.Name).Translate() + " · " + label))
                     OpenDefPicker(field.FieldType, selected => field.SetValue(step, selected), "CQF_Cinematic_Field_" + field.Name);
+                if (value != null && field.Name is nameof(CQFCinematicStep_PawnLaunch.flightEffecterDef)
+                        or nameof(CQFCinematicStep_PawnLaunch.landingSound) or nameof(CQFCinematicStep_Explosion.explosionSound)
+                    && Button(ref y, width, ("CQF_Cinematic_Field_" + field.Name).Translate() + " · " + "CQF_Cinematic_None".Translate()))
+                    field.SetValue(step, null);
             }
             else if (field.FieldType == typeof(float))
             {
@@ -348,7 +352,6 @@ public sealed class Window_CinematicInspector : Window
 
     private void PawnButton(ref float y, float width, string key, Action<string> accept, bool optionalInstigator = false)
     {
-        owner.Project.EnsureRoles();
         string label = optionalInstigator ? "CQF_Cinematic_Field_instigatorKey" : "CQF_Cinematic_MapSelectPawn";
         string name = optionalInstigator && key.NullOrEmpty() ? "CQF_Cinematic_None".Translate().ToString() : owner.Project.RoleLabel(key);
         if (Button(ref y, width, label.Translate() + " · " + name))
@@ -359,7 +362,7 @@ public sealed class Window_CinematicInspector : Window
             };
             if (optionalInstigator) options.Insert(0, new FloatMenuOption("CQF_Cinematic_None".Translate(), () => accept("")));
             options.AddRange(owner.Project.Definition.roles.Select(role =>
-                new FloatMenuOption(owner.Project.RoleLabel(role.key), () => accept(role.key))));
+                new FloatMenuOption(role.DisplayName, () => accept(role.key))));
             if (owner.Project.Definition.roles.Any(role => role.key == key))
                 options.Add(new FloatMenuOption("CQF_Cinematic_ChooseRehearsalPawn".Translate(), () => owner.PickRehearsalPawn(key)));
             options.Add(new FloatMenuOption("CQF_Cinematic_NewRole".Translate(), () => owner.BindPawn(accept)));
@@ -377,7 +380,7 @@ public sealed class Window_CinematicInspector : Window
             new FloatMenuOption("CQF_Cinematic_TargetName".Translate(), () => owner.BindMapTarget(accept))
         };
         options.AddRange(owner.Project.Definition.roles.Select(role =>
-            new FloatMenuOption(owner.Project.RoleLabel(role.key), () => accept(role.key))));
+            new FloatMenuOption(role.DisplayName, () => accept(role.key))));
         options.AddRange(owner.Project.Definition.bindings.Concat(owner.Project.Locations).Where(binding => string.IsNullOrEmpty(binding.thingID))
             .GroupBy(binding => binding.key, StringComparer.Ordinal).Select(group => group.First())
             .Select(binding => new FloatMenuOption(owner.TargetLabel(binding.key), () => owner.UseLocation(binding.key, accept))));

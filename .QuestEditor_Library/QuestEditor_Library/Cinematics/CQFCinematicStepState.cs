@@ -16,6 +16,7 @@ public sealed class CQFCinematicStepState : IExposable
         Scribe_Values.Look(ref entered, "entered");
         Scribe_Values.Look(ref completed, "completed");
         Scribe_Values.Look(ref elapsed, "elapsed");
+        Scribe_Values.Look(ref elapsedTicks, "elapsedTicks");
         Scribe_Values.Look(ref cursor, "cursor");
         Scribe_Values.Look(ref intValue, "intValue");
         Scribe_Values.Look(ref number, "number");
@@ -31,6 +32,7 @@ public sealed class CQFCinematicStepState : IExposable
     public bool entered;
     public bool completed;
     public float elapsed;
+    public long elapsedTicks;
     public int cursor;
     public int intValue;
     public float number;

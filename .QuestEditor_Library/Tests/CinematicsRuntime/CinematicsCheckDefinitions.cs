@@ -10,6 +10,8 @@ public static class CinematicsCheckDefinitions
 {
     public static void Register()
     {
+        Add("CQF_Runtime_Cut", new() { new CQFCinematicStep_Camera { targetKey = "Destination", size = 16f, duration = 0f } }).restoreCamera = false;
+        Add("CQF_Runtime_Hold", new() { new CQFCinematicStep_TimeControl { speed = TimeSpeed.Paused, duration = 10f } });
         Add("CQF_Runtime_Launch", new()
         {
             new CQFCinematicStep_Parallel

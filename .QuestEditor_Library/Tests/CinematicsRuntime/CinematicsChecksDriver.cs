@@ -26,6 +26,7 @@ public sealed class CinematicsChecksDriver : MonoBehaviour
             {
                 if (Current.ProgramState != ProgramState.Playing || Find.CurrentMap == null || !Current.Game.PlayerHasControl) return;
                 source = Find.CurrentMap;
+                File.AppendAllText(Results, $"TRACE screen={Screen.width}x{Screen.height} ui={UI.screenWidth}x{UI.screenHeight} scale={Prefs.UIScale}\n");
                 DebugSettings.pauseOnError = false;
                 Directory.CreateDirectory(Path.Combine(Root, "Screenshots"));
                 actor = source.mapPawns.FreeColonistsSpawned.First();
@@ -35,7 +36,7 @@ public sealed class CinematicsChecksDriver : MonoBehaviour
                 State.Origin = actor.Position;
                 State.Destination = GenRadial.RadialCellsAround(actor.Position, 9f, false)
                     .First(cell => cell.InBounds(source) && cell.DistanceToSquared(actor.Position) >= 25f && cell.Standable(source)
-                        && !cell.GetThingList(source).Any(thing => thing is Pawn)
+                        && JumpUtility.ValidJumpTarget(actor, source, cell) && !cell.GetThingList(source).Any(thing => thing is Pawn)
                         && source.reachability.CanReach(actor.Position, cell, PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors)));
                 Find.TickManager.CurTimeSpeed = TimeSpeed.Normal;
                 Find.CameraDriver.SetRootPosAndSize(actor.Position.ToVector3Shifted(), 22f);
@@ -90,20 +91,50 @@ public sealed class CinematicsChecksDriver : MonoBehaviour
                 if (current!.Outcome != CQFCinematicOutcome.Completed) return;
                 Check(actor!.Position == State.Origin && State.Count("CQF_Runtime_ActorCompleted") == 1, "actor wait and generic Goto job finish in the live game");
                 Check(Find.TickManager.TicksGame - actorWaitTick >= 50, "actor wait receives genuine game ticks");
+                current = Play("CQF_Runtime_Cut");
+                Go(35);
+            }
+            else if (stage == 35)
+            {
+                if (current!.Outcome != CQFCinematicOutcome.Completed || Age < 0.15f) return;
+                Vector3 camera = Find.Camera.transform.position;
+                camera.y = 0f;
+                Check((camera - State.Destination.ToVector3Shifted()).sqrMagnitude < 0.01f && Mathf.Abs(Find.CameraDriver.RootSize - 16f) < 0.01f,
+                    "an instantaneous final camera cut retains its exact destination and zoom");
+                current = Play("CQF_Runtime_Hold");
+                Host.RegisterEditorControl(current);
+                Go(36);
+            }
+            else if (stage == 36)
+            {
+                if (!ReferenceEquals(Host.Active, current) || current!.Elapsed < 0.1f) return;
+                int tick = Find.TickManager.TicksGame;
+                float elapsed = current.Elapsed;
+                Host.StepPreview(current, 0.1f);
+                Check(Find.TickManager.TicksGame == tick && current.Elapsed > elapsed, "manual hit-stop stepping advances presentation without ticking the map");
+                Host.Stop(current);
+                Check(Find.TickManager.CurTimeSpeed == TimeSpeed.Normal && !gate!.IsBusy, "cancelling hit stop restores game speed and releases presentation");
                 current = Play("CQF_Runtime_Launch");
                 Go(33);
             }
             else if (stage == 33)
             {
                 if (current!.Outcome == CQFCinematicOutcome.Failed) throw new InvalidOperationException("Launch playback failed.");
-                if (!actor!.Spawned && actor.ParentHolder is PawnFlyer && current.Presentation.HasCamera && !sawFlight)
+                if (!actor!.Spawned && actor.ParentHolder is PawnFlyer flyer && current.Presentation.HasCamera && !sawFlight
+                    && current.Presentation.CameraSize < 15.6f)
                 {
+                    float progress = (16f - current.Presentation.CameraSize) / 2f;
+                    Vector3 expected = Vector3.Lerp(State.Destination.ToVector3Shifted(), flyer.DrawPos, progress);
+                    expected.y = 0f;
+                    Check((expected - current.Presentation.CameraPosition).sqrMagnitude < 0.01f, "camera interpolates toward the native flyer's current draw position");
                     sawFlight = true;
                     Shot("Launch_Follow");
                 }
                 if (current.StepIndex < 2) return;
                 Check(sawFlight && actor.Spawned && actor.Position == State.Destination, "camera follows the airborne pawn through landing");
                 Check(Find.TickManager.CurTimeSpeed == TimeSpeed.Paused, "impact pauses simulation after the explosion");
+                Check(State.Destination.GetThingList(source!).OfType<Explosion>().Any(blast => blast.damAmount == 0 && blast.radius == 1.5f),
+                    "the native explosion spawns at the landing cell with the configured damage and radius");
                 pausedTick = Find.TickManager.TicksGame;
                 Shot("Launch_Impact");
                 Go(34);
@@ -171,7 +202,8 @@ public sealed class CinematicsChecksDriver : MonoBehaviour
                     return;
                 }
                 if (clickSkip) return;
-                Check(current!.Outcome == CQFCinematicOutcome.Skipped && State.SkipActions == 1
+                File.AppendAllText(Results, $"TRACE skip outcome={current!.Outcome} actions={State.SkipActions} signals={State.Count("CQF_Runtime_Skipped")}\n");
+                Check(current.Outcome == CQFCinematicOutcome.Skipped && State.SkipActions == 1
                     && State.Count("CQF_Runtime_Skipped") == 1, "skip button mouse events execute completion actions and the skipped signal once");
                 Check(!gate!.IsBusy, "skip releases presentation ownership");
                 current = Play("CQF_Runtime_Cancel");
@@ -408,10 +440,11 @@ public sealed class CinematicsChecksDriver : MonoBehaviour
             physicalField = backend.GetType().GetField("physMouse", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?? throw new MissingFieldException("Native GUI backend physical mouse field is missing.");
             physicalValue = physicalField.GetValue(backend);
-            physicalField.SetValue(backend, Activator.CreateInstance(physicalField.FieldType, point.x, point.y));
-            Event.current = new Event { type = EventType.MouseDown, rawType = EventType.MouseDown, button = 0, mousePosition = point };
+            physicalField.SetValue(backend, Activator.CreateInstance(physicalField.FieldType,
+                point.x * Screen.width / UI.screenWidth, point.y * Screen.height / UI.screenHeight));
+            Event.current = new Event { type = EventType.MouseDown, rawType = EventType.MouseDown, button = 0, clickCount = 1, mousePosition = point };
             GUI.DispatchInputToWindows();
-            Event.current = new Event { type = EventType.MouseUp, rawType = EventType.MouseUp, button = 0, mousePosition = point };
+            Event.current = new Event { type = EventType.MouseUp, rawType = EventType.MouseUp, button = 0, clickCount = 1, mousePosition = point };
             GUI.DispatchInputToWindows();
             clickSkip = false;
         }

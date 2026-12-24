@@ -158,9 +158,8 @@ public sealed class CQFCinematicProject
 
     public string RoleLabel(string key)
     {
-        EnsureRoles();
         CQFCinematicRole? role = Definition.roles.FirstOrDefault(role => role.key == key);
-        return string.IsNullOrWhiteSpace(role?.label) ? "CQF_Cinematic_UnassignedRole".Translate().ToString() : role.label;
+        return role?.DisplayName ?? "CQF_Cinematic_UnassignedRole".Translate().ToString();
     }
 
     public string RehearsalPawnLabel(string key)
