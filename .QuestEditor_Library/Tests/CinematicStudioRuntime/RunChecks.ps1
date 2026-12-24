@@ -5,11 +5,12 @@ param(
     [string]$RunRoot = '',
     [string]$Dotnet = 'C:/Users/24904/AppData/Local/HaiLuan/dotnet/dotnet.exe',
     [int]$TimeoutSeconds = 300,
-    [switch]$Launch
+    [switch]$Launch,
+    [switch]$CopySnapshot
 )
 
 $ErrorActionPreference = 'Stop'
-$taskSetup = & (Join-Path $PSScriptRoot '../CinematicsRuntime/RunChecks.ps1') -CoreAssembly $CoreAssembly -EditorAssembly $EditorAssembly -GameDirectory $GameDirectory -Dotnet $Dotnet -RunRoot $RunRoot
+$taskSetup = & (Join-Path $PSScriptRoot '../CinematicsRuntime/RunChecks.ps1') -CoreAssembly $CoreAssembly -EditorAssembly $EditorAssembly -GameDirectory $GameDirectory -Dotnet $Dotnet -RunRoot $RunRoot -CopySnapshot:$CopySnapshot
 $taskManifestLine = @($taskSetup | Where-Object { $_ -is [string] -and $_.StartsWith('{"RunDirectory":') })
 if ($taskManifestLine.Count -ne 1) { throw 'The isolated studio setup did not return exactly one manifest.' }
 $taskManifest = $taskManifestLine[0] | ConvertFrom-Json

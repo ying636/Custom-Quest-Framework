@@ -32,7 +32,7 @@ public sealed class CQFCinematicStep_Explosion : CQFCinematicStep
     {
         base.ExposeData();
         Scribe_Values.Look(ref targetKey, "targetKey", "Position");
-        Scribe_Values.Look(ref instigatorKey, "instigatorKey", "Trigger");
+        Scribe_Values.Look(ref instigatorKey, "instigatorKey", "");
         Scribe_Defs.Look(ref damageDef, "damageDef");
         Scribe_Defs.Look(ref explosionSound, "explosionSound");
         Scribe_Values.Look(ref radius, "radius", 3f);
@@ -59,7 +59,7 @@ public sealed class CQFCinematicStep_Explosion : CQFCinematicStep
         => state.elapsed >= duration;
 
     public string targetKey = "Position";
-    public string instigatorKey = "Trigger";
+    public string instigatorKey = "";
     public DamageDef damageDef = DamageDefOf.Bomb;
     public SoundDef? explosionSound;
     public float radius = 3f;

@@ -99,7 +99,7 @@ public sealed class Window_CinematicInspector : Window
 
     private void DrawStep(CQFCinematicStep step, ref float y, float width)
     {
-        if (step is not CQFCinematicStep_PawnMove and not CQFCinematicStep_PawnJob and not CQFCinematicStep_Sequence and not CQFCinematicStep_Parallel)
+        if (step is not CQFCinematicStep_PawnMove and not CQFCinematicStep_PawnLaunch and not CQFCinematicStep_PawnJob and not CQFCinematicStep_Sequence and not CQFCinematicStep_Parallel)
             DrawNumber(ref y, width, "duration", ref step.duration, 0f, 86400f);
         if (step is CQFCinematicStep_Subtitle subtitle)
         {
@@ -184,7 +184,8 @@ public sealed class Window_CinematicInspector : Window
             DrawFields(step, ref y, width);
         if (Button(ref y, width, "CQF_Cinematic_Advanced".Translate())) advanced = !advanced;
         if (!advanced) return;
-        DrawEnum(ref y, width, "clock", step.clock, value => step.clock = (CQFCinematicClock)value);
+        if (step is not CQFCinematicStep_TimeControl)
+            DrawEnum(ref y, width, "clock", step.clock, value => step.clock = (CQFCinematicClock)value);
         if (Button(ref y, width, "CQF_Cinematic_Parameters".Translate()))
             owner.OpenParameters(step);
     }
@@ -232,6 +233,8 @@ public sealed class Window_CinematicInspector : Window
                 if (field.Name.EndsWith("Key", StringComparison.Ordinal))
                 {
                     if (field.Name is "pawnKey" or "interviewerKey" or "intervieweeKey") PawnButton(ref y, width, current, text => field.SetValue(step, text));
+                    else if (step is CQFCinematicStep_Explosion explosion && field.Name == nameof(explosion.instigatorKey))
+                        PawnButton(ref y, width, current, key => explosion.instigatorKey = key, optionalInstigator: true);
                     else TargetButton(ref y, width, current, text => field.SetValue(step, text));
                 }
                 else
@@ -251,7 +254,14 @@ public sealed class Window_CinematicInspector : Window
             else if (field.FieldType == typeof(float))
             {
                 float number = value is float present ? present : 0f;
-                DrawNumber(ref y, width, field.Name, ref number, 0f, 86400f);
+                float max = step is CQFCinematicStep_Explosion ? field.Name switch
+                {
+                    nameof(CQFCinematicStep_Explosion.radius) => 50f,
+                    nameof(CQFCinematicStep_Explosion.chanceToStartFire) => 1f,
+                    nameof(CQFCinematicStep_Explosion.screenShakeFactor) => 3f,
+                    _ => 86400f
+                } : 86400f;
+                DrawNumber(ref y, width, field.Name, ref number, 0f, max);
                 field.SetValue(step, number);
             }
             else if (field.FieldType == typeof(int))
@@ -336,15 +346,18 @@ public sealed class Window_CinematicInspector : Window
         return clicked;
     }
 
-    private void PawnButton(ref float y, float width, string key, Action<string> accept)
+    private void PawnButton(ref float y, float width, string key, Action<string> accept, bool optionalInstigator = false)
     {
         owner.Project.EnsureRoles();
-        if (Button(ref y, width, "CQF_Cinematic_MapSelectPawn".Translate() + " · " + owner.Project.RoleLabel(key)))
+        string label = optionalInstigator ? "CQF_Cinematic_Field_instigatorKey" : "CQF_Cinematic_MapSelectPawn";
+        string name = optionalInstigator && key.NullOrEmpty() ? "CQF_Cinematic_None".Translate().ToString() : owner.Project.RoleLabel(key);
+        if (Button(ref y, width, label.Translate() + " · " + name))
         {
             List<FloatMenuOption> options = new()
             {
                 new FloatMenuOption("CQF_EntityBook_CinematicChooseActor".Translate(), () => owner.BindEntityReference(token => accept(owner.Project.BindEntityRole(token))))
             };
+            if (optionalInstigator) options.Insert(0, new FloatMenuOption("CQF_Cinematic_None".Translate(), () => accept("")));
             options.AddRange(owner.Project.Definition.roles.Select(role =>
                 new FloatMenuOption(owner.Project.RoleLabel(role.key), () => accept(role.key))));
             if (owner.Project.Definition.roles.Any(role => role.key == key))
@@ -352,7 +365,7 @@ public sealed class Window_CinematicInspector : Window
             options.Add(new FloatMenuOption("CQF_Cinematic_NewRole".Translate(), () => owner.BindPawn(accept)));
             Find.WindowStack.Add(new FloatMenu(options));
         }
-        if (Button(ref y, width, "CQF_Cinematic_ActorBindings".Translate())) owner.OpenRoleBindings(key);
+        if (!optionalInstigator && Button(ref y, width, "CQF_Cinematic_ActorBindings".Translate())) owner.OpenRoleBindings(key);
     }
 
     private void TargetButton(ref float y, float width, string key, Action<string> accept)
@@ -384,7 +397,10 @@ public sealed class Window_CinematicInspector : Window
 
     private void OpenDefPicker(Type type, Action<Def> accept, string title)
     {
-        List<Def> choices = GenDefDatabase.GetAllDefsInDatabaseForDef(type).OrderBy(DefinitionLabel).ToList();
+        IEnumerable<Def> definitions = GenDefDatabase.GetAllDefsInDatabaseForDef(type);
+        if (type == typeof(ThingDef) && title == "CQF_Cinematic_Field_flyingDef")
+            definitions = definitions.OfType<ThingDef>().Where(CQFCinematicStep_PawnLaunch.IsFlyer);
+        List<Def> choices = definitions.OrderBy(DefinitionLabel).ToList();
         Find.WindowStack.Add(new Dialog_Select<Def>(new TextSelectDrawer<Def>(choices, DefinitionLabel, accept,
             getTip: definition => definition.defName, getRawText: definition => DefinitionLabel(definition) + " " + definition.defName), title.Translate()));
     }

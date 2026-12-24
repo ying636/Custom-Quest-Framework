@@ -18,11 +18,14 @@ public sealed class CQFCinematicStep_PawnLaunch : CQFCinematicStep
         foreach (string error in base.ConfigErrors()) yield return error;
         if (string.IsNullOrWhiteSpace(pawnKey) || string.IsNullOrWhiteSpace(targetKey))
             yield return "CQFCinematicStep_PawnLaunch requires pawn and destination target keys.";
-        if (flyingDef?.thingClass == null || !typeof(PawnFlyer).IsAssignableFrom(flyingDef.thingClass))
+        if (!IsFlyer(flyingDef))
             yield return "CQFCinematicStep_PawnLaunch requires a pawn flyer definition.";
         if (float.IsNaN(timeout) || float.IsInfinity(timeout) || timeout <= 0f)
             yield return "CQFCinematicStep_PawnLaunch requires a positive finite timeout.";
     }
+
+    public static bool IsFlyer(ThingDef? def) => def?.pawnFlyer != null && def.thingClass != null
+        && !def.thingClass.IsAbstract && typeof(PawnFlyer).IsAssignableFrom(def.thingClass);
 
     public override void ExposeData()
     {
@@ -38,6 +41,7 @@ public sealed class CQFCinematicStep_PawnLaunch : CQFCinematicStep
 
     protected override void OnEnter(CQFCinematicContext context, CQFCinematicStepState state)
     {
+        if (!IsFlyer(flyingDef)) throw new InvalidOperationException("CQF cinematic launch requires a valid pawn flyer.");
         state.pawn = context.ResolveTarget(pawnKey).Thing as Pawn;
         Pawn pawn = state.pawn ?? throw new InvalidOperationException("CQF cinematic launch pawn is missing: " + pawnKey);
         TargetInfo destination = context.ResolveTarget(targetKey);

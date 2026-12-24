@@ -1,3 +1,4 @@
+using RimWorld;
 using UnityEngine;
 using Verse;
 
@@ -31,23 +32,25 @@ public sealed class CQFCinematicStep_Camera : CQFCinematicStep
         state.vector = context.Presentation.HasCamera ? context.Presentation.CameraPosition : Find.Camera.transform.position;
         state.vector.y = 0f;
         state.number = context.Presentation.HasCamera ? context.Presentation.CameraSize : Find.CameraDriver.RootSize;
+        state.Child(0).vector = CameraDestination(context);
+    }
+
+    private Vector3 CameraDestination(CQFCinematicContext context)
+    {
         TargetInfo target = context.ResolveTarget(targetKey);
-        if (!target.IsValid || target.Map != context.Map) throw new InvalidOperationException("CQF cinematic camera target is missing or on another map: " + targetKey);
-        CQFCinematicStepState destination = state.Child(0);
-        destination.vector = (target.HasThing ? target.Thing.DrawPos : target.Cell.ToVector3Shifted()) + offset;
-        destination.vector.y = 0f;
+        // During a native launch the pawn is despawned. The flyer owns its moving draw position.
+        if (target.Thing is Pawn pawn && pawn.ParentHolder is PawnFlyer flyer && flyer.FlyingPawn == pawn)
+            target = new TargetInfo(flyer);
+        if (!target.IsValid || target.Map != context.Map)
+            throw new InvalidOperationException("CQF cinematic camera target is missing or on another map: " + targetKey);
+        Vector3 position = (target.HasThing ? target.Thing.DrawPos : target.Cell.ToVector3Shifted()) + offset;
+        position.y = 0f;
+        return position;
     }
 
     protected override bool OnUpdate(CQFCinematicContext context, CQFCinematicStepState state, float realSeconds, int gameTicks)
     {
-        Vector3 destination = state.Child(0).vector;
-        if (follow)
-        {
-            TargetInfo target = context.ResolveTarget(targetKey);
-            if (!target.IsValid || target.Map != context.Map) throw new InvalidOperationException("CQF cinematic camera follow target is missing or on another map: " + targetKey);
-            destination = (target.HasThing ? target.Thing.DrawPos : target.Cell.ToVector3Shifted()) + offset;
-            destination.y = 0f;
-        }
+        Vector3 destination = follow ? CameraDestination(context) : state.Child(0).vector;
         float rawProgress = duration <= 0f ? 1f : Mathf.Clamp01(state.elapsed / duration);
         float progress = easing switch
         {

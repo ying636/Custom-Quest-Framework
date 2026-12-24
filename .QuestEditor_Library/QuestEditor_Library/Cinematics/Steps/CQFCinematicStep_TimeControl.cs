@@ -27,11 +27,12 @@ public sealed class CQFCinematicStep_TimeControl : CQFCinematicStep
 
     public override void Restore(CQFCinematicContext context, CQFCinematicStepState state)
     {
-        if (state.entered && !state.completed && state.flag) ApplySpeed();
+        if (!context.IsPreview && state.entered && !state.completed && state.flag) ApplySpeed();
     }
 
     protected override void OnEnter(CQFCinematicContext context, CQFCinematicStepState state)
     {
+        if (context.IsPreview) return;
         state.intValue = (int)Find.TickManager.CurTimeSpeed;
         state.flag = true;
         ApplySpeed();
@@ -39,7 +40,7 @@ public sealed class CQFCinematicStep_TimeControl : CQFCinematicStep
 
     protected override bool OnUpdate(CQFCinematicContext context, CQFCinematicStepState state, float realSeconds, int gameTicks)
     {
-        ApplySpeed();
+        if (state.flag) ApplySpeed();
         return state.elapsed >= duration;
     }
 

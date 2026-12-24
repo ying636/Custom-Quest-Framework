@@ -162,6 +162,11 @@ internal static class Program
     private static void CheckPreviewAndTermination()
     {
         CQFCinematicContext context = Context(true);
+        CQFCinematicStep_TimeControl pause = new() { speed = TimeSpeed.Paused, duration = 0.5f };
+        CQFCinematicStepState pauseState = new();
+        Check(!pause.Advance(context, pauseState, 0.25f, 0) && !pauseState.flag
+            && pause.Advance(context, pauseState, 0.25f, 0), "preview preserves hit-stop duration without changing live game speed");
+        Check(string.IsNullOrEmpty(new CQFCinematicStep_Explosion().instigatorKey), "unattributed explosions do not require a trigger pawn");
         CinematicProbeAction.Count = 0;
         CQFCinematicStep_Parallel preview = new() { steps = new() { new CQFCinematicStep_Actions { actions = new() { new CinematicProbeAction() } }, new CQFCinematicStep_PawnMove(), new CQFCinematicStep_PawnLaunch(), new CQFCinematicStep_Explosion(), new CQFCinematicStep_Dialog(), new CQFCinematicStep_WaitSignal(), new CQFCinematicStep_Wait { duration = 0f } } };
         Check(preview.Advance(context, new(), 0f, 0) && CinematicProbeAction.Count == 0, "preview skips actions, world damage, forced launches, actors, dialogs and external waits");

@@ -5,7 +5,8 @@ param(
     [string]$RunRoot = '',
     [string]$Dotnet = 'C:/Users/24904/AppData/Local/HaiLuan/dotnet/dotnet.exe',
     [int]$TimeoutSeconds = 360,
-    [switch]$Launch
+    [switch]$Launch,
+    [switch]$CopySnapshot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,10 +23,7 @@ $taskTestMod = Join-Path $taskSnapshot 'Mods/CQF_CinematicsChecks'
 $taskBuild = Join-Path $taskRunRoot 'Build'
 $taskHarmony = Join-Path $taskGameRoot 'Mods/Workshop-2009463077/1.7/Assemblies/0Harmony.dll'
 $taskProcess = $null
-if ($Launch) {
-    $taskRunningGames = @(Get-CimInstance Win32_Process -Filter "Name='RimWorld.exe'")
-    if ($taskRunningGames.ExecutablePath -contains (Join-Path $taskSnapshot 'RimWorld.exe')) { throw 'The target snapshot already has a running RimWorld process.' }
-}
+if (Test-Path -LiteralPath $taskRunRoot) { throw "Snapshot directory already exists: $taskRunRoot" }
 foreach ($taskRequired in @((Join-Path $taskGameRoot 'RimWorld.exe'), $taskHarmony, $Dotnet)) {
     if (-not (Test-Path -LiteralPath $taskRequired)) { throw "Required runtime check input is missing: $taskRequired" }
 }
@@ -34,14 +32,20 @@ New-Item -ItemType Directory -Path $taskSnapshot, $taskBuild, (Join-Path $taskSa
 if ($LASTEXITCODE -ne 0) { throw "Cinematic runtime fixture compilation failed. Run directory: $taskRunRoot" }
 foreach ($taskFile in Get-ChildItem -LiteralPath $taskGameRoot -File) {
     if ($taskFile.Name -eq 'Launch-RimWorldDev.cmd') { continue }
-    if ([IO.Path]::GetPathRoot($taskSnapshot) -eq [IO.Path]::GetPathRoot($taskGameRoot)) {
+    if (!$CopySnapshot -and [IO.Path]::GetPathRoot($taskSnapshot) -eq [IO.Path]::GetPathRoot($taskGameRoot)) {
         New-Item -ItemType HardLink -Path (Join-Path $taskSnapshot $taskFile.Name) -Target $taskFile.FullName | Out-Null
     } else {
         Copy-Item -LiteralPath $taskFile.FullName -Destination (Join-Path $taskSnapshot $taskFile.Name)
     }
 }
 foreach ($taskDirectory in @('Data', 'Rendering', 'vulkan')) {
-    New-Item -ItemType Junction -Path (Join-Path $taskSnapshot $taskDirectory) -Target (Join-Path $taskGameRoot $taskDirectory) | Out-Null
+    $source = Join-Path $taskGameRoot $taskDirectory
+    if ($taskDirectory -eq 'Rendering' -and !(Test-Path -LiteralPath $source)) { continue }
+    if ($CopySnapshot) {
+        Copy-Item -LiteralPath $source -Destination $taskSnapshot -Recurse
+    } else {
+        New-Item -ItemType Junction -Path (Join-Path $taskSnapshot $taskDirectory) -Target $source | Out-Null
+    }
 }
 New-Item -ItemType Directory -Path $taskProvider, (Join-Path $taskTestMod 'About'), (Join-Path $taskTestMod 'Assemblies') -Force | Out-Null
 foreach ($taskContent in @('About', 'Languages', 'Quests', 'Textures', '1.7', 'LoadFolders.xml')) {

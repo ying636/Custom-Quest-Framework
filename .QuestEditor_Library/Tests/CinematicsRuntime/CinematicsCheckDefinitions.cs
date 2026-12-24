@@ -10,6 +10,20 @@ public static class CinematicsCheckDefinitions
 {
     public static void Register()
     {
+        Add("CQF_Runtime_Launch", new()
+        {
+            new CQFCinematicStep_Parallel
+            {
+                steps = new()
+                {
+                    new CQFCinematicStep_PawnLaunch { targetKey = "Destination" },
+                    new CQFCinematicStep_Camera { targetKey = "Trigger", follow = true, size = 14f,
+                        easing = CQFCinematicEase.EaseOut, duration = 1f, clock = CQFCinematicClock.GameTime }
+                }
+            },
+            new CQFCinematicStep_Explosion { targetKey = "Destination", damageAmount = 0, radius = 1.5f, duration = 0f },
+            new CQFCinematicStep_TimeControl { speed = TimeSpeed.Paused, duration = 0.6f }
+        }, false, "CQF_Runtime_Landed");
         Add("CQF_Runtime_Visual", new()
         {
             new CQFCinematicStep_Parallel

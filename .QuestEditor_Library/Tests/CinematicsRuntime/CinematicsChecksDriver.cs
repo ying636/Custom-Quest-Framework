@@ -90,6 +90,33 @@ public sealed class CinematicsChecksDriver : MonoBehaviour
                 if (current!.Outcome != CQFCinematicOutcome.Completed) return;
                 Check(actor!.Position == State.Origin && State.Count("CQF_Runtime_ActorCompleted") == 1, "actor wait and generic Goto job finish in the live game");
                 Check(Find.TickManager.TicksGame - actorWaitTick >= 50, "actor wait receives genuine game ticks");
+                current = Play("CQF_Runtime_Launch");
+                Go(33);
+            }
+            else if (stage == 33)
+            {
+                if (current!.Outcome == CQFCinematicOutcome.Failed) throw new InvalidOperationException("Launch playback failed.");
+                if (!actor!.Spawned && actor.ParentHolder is PawnFlyer && current.Presentation.HasCamera && !sawFlight)
+                {
+                    sawFlight = true;
+                    Shot("Launch_Follow");
+                }
+                if (current.StepIndex < 2) return;
+                Check(sawFlight && actor.Spawned && actor.Position == State.Destination, "camera follows the airborne pawn through landing");
+                Check(Find.TickManager.CurTimeSpeed == TimeSpeed.Paused, "impact pauses simulation after the explosion");
+                pausedTick = Find.TickManager.TicksGame;
+                Shot("Launch_Impact");
+                Go(34);
+            }
+            else if (stage == 34)
+            {
+                if (current!.Outcome == CQFCinematicOutcome.Playing)
+                {
+                    if (Find.TickManager.TicksGame != pausedTick) throw new InvalidOperationException("Game ticks advanced during hit stop.");
+                    return;
+                }
+                Check(current.Outcome == CQFCinematicOutcome.Completed && State.Count("CQF_Runtime_Landed") == 1
+                    && Find.TickManager.CurTimeSpeed == TimeSpeed.Normal, "hit stop releases game speed and signals completion once");
                 current = Play("CQF_Runtime_Signal");
                 Go(6);
             }
@@ -461,5 +488,6 @@ public sealed class CinematicsChecksDriver : MonoBehaviour
     private int savedJob;
     private bool clickSkip;
     private bool skipAttempted;
+    private bool sawFlight;
     private bool finished;
 }

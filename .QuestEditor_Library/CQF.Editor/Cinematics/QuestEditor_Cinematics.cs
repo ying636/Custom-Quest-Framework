@@ -309,7 +309,8 @@ public sealed class QuestEditor_Cinematics : Window
         List<FloatMenuOption> options = new()
         {
             new FloatMenuOption("CQF_EntityBook_CinematicRecordMove".Translate(), () => BindEntityReference(RecordEntityMove)),
-            new FloatMenuOption("CQF_EntityBook_CinematicRecordFromMap".Translate(), () => RecordPawnMove())
+            new FloatMenuOption("CQF_EntityBook_CinematicRecordFromMap".Translate(), () => RecordPawnMove()),
+            new FloatMenuOption("CQF_Cinematic_RecordLaunch".Translate(), () => RecordPawnLaunch())
         };
         Find.WindowStack.Add(new FloatMenu(options));
     }
