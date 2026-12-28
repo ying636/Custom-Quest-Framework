@@ -2,4 +2,9 @@
 <LanguageData>
   <CQF_Scenario_CentreStructureSummary>开局特殊结构：{0}</CQF_Scenario_CentreStructureSummary>
   <CQF_Scenario_CentreStructureEmpty>尚未选择开局结构。</CQF_Scenario_CentreStructureEmpty>
+  <CQF_Scenario_MapCenter>地图居中</CQF_Scenario_MapCenter>
+  <CQF_Scenario_CenterOffset>中心偏移</CQF_Scenario_CenterOffset>
+  <CQF_Scenario_Random>全图随机</CQF_Scenario_Random>
+  <CQF_Scenario_RandomEdge>沿边随机</CQF_Scenario_RandomEdge>
+  <CQF_Scenario_NoFittingStructure>没有能放进当前地图的结构</CQF_Scenario_NoFittingStructure>
 </LanguageData>

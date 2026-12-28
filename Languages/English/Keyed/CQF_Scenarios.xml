@@ -2,4 +2,9 @@
 <LanguageData>
   <CQF_Scenario_CentreStructureSummary>Starting special structures: {0}</CQF_Scenario_CentreStructureSummary>
   <CQF_Scenario_CentreStructureEmpty>No starting structure has been selected.</CQF_Scenario_CentreStructureEmpty>
+  <CQF_Scenario_MapCenter>Map center</CQF_Scenario_MapCenter>
+  <CQF_Scenario_CenterOffset>Center offset</CQF_Scenario_CenterOffset>
+  <CQF_Scenario_Random>Random on map</CQF_Scenario_Random>
+  <CQF_Scenario_RandomEdge>Random edge</CQF_Scenario_RandomEdge>
+  <CQF_Scenario_NoFittingStructure>No structure fits the current map</CQF_Scenario_NoFittingStructure>
 </LanguageData>
